@@ -77,7 +77,13 @@ export async function signUp(
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
-    options: { data: { full_name: fullName, phone } },
+    options: {
+      data: { full_name: fullName, phone },
+      // Send the confirmation link through our callback so the one-time code
+      // is exchanged for a session. Without this, Supabase falls back to the
+      // project's Site URL (which pointed at a deleted deployment).
+      emailRedirectTo: `${appUrl()}/auth/callback?next=/dashboard`,
+    },
   });
   if (error) return { error: authErrorMessage(error) };
 
