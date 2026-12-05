@@ -374,10 +374,7 @@ function DemoLanding() {
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <span className="rounded-[12px] bg-ink px-6 py-3 font-semibold text-white">
-              Pull free credit report →
-            </span>
-            <span className="rounded-[12px] border border-line bg-surface px-6 py-3 font-medium text-ink">
-              See how it works
+              Pull Credit Report →
             </span>
           </div>
         </div>

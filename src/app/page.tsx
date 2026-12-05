@@ -107,13 +107,7 @@ export default function LandingPage() {
               rel="noopener noreferrer"
               className="rounded-[12px] bg-ink px-6 py-3 font-semibold text-white transition hover:-translate-y-0.5 hover:bg-brand"
             >
-              Pull free credit report →
-            </a>
-            <a
-              href="#how"
-              className="rounded-[12px] border border-line bg-surface px-6 py-3 font-medium text-ink transition hover:bg-line-soft"
-            >
-              See how it works
+              Pull Credit Report →
             </a>
             {BOOKING_URL && (
               <a
