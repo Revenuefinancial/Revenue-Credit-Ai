@@ -31,9 +31,18 @@ export function isPaid(order: Order): boolean {
   return order.status === "active" || order.status === "completed";
 }
 
-/** The subscription id an invoice belongs to (API 2025+ moved it under `parent`). */
+/**
+ * The subscription id an invoice belongs to. Webhook payloads use the
+ * destination's API version (ours: 2024-10-28), where it's the top-level
+ * `invoice.subscription`; API 2025+ moved it to `parent.subscription_details`.
+ * Read both so a later version upgrade doesn't silently break renewals.
+ */
 export function subscriptionIdFromInvoice(invoice: Stripe.Invoice): string | null {
-  const sub = invoice.parent?.subscription_details?.subscription ?? null;
+  const legacy = (invoice as unknown as {
+    subscription?: string | { id: string } | null;
+  }).subscription;
+  const sub =
+    invoice.parent?.subscription_details?.subscription ?? legacy ?? null;
   if (!sub) return null;
   return typeof sub === "string" ? sub : sub.id;
 }
