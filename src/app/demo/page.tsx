@@ -351,7 +351,7 @@ function DemoLanding() {
         <div className="flex items-center gap-3">
           <span className="text-sm font-medium text-ink">Sign in</span>
           <span className="rounded-[10px] bg-brand px-4 py-2 text-sm font-semibold text-white">
-            Free score check
+            Get Started
           </span>
         </div>
       </nav>

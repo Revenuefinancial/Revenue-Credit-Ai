@@ -79,7 +79,7 @@ export default function LandingPage() {
             href="/signup"
             className="rounded-[10px] bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-2"
           >
-            Free score check
+            Get Started
           </Link>
         </div>
       </nav>

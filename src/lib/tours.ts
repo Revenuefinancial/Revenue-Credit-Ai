@@ -35,7 +35,7 @@ export const TOURS: Record<string, Tour> = {
       {
         sel: "nav",
         title: "Top navigation",
-        body: "Jump to How it works, Pricing, or Success stories. ‘Sign in’ is for returning clients; ‘Free score check’ starts a new account.",
+        body: "Jump to How it works, Pricing, or Success stories. ‘Sign in’ is for returning clients; ‘Get Started’ starts a new account.",
       },
       {
         sel: "header h1",
@@ -59,7 +59,7 @@ export const TOURS: Record<string, Tour> = {
       },
       {
         title: "That's the homepage",
-        body: "Click ‘Free score check’ to create an account, and the dashboard takes it from there. Want to see the inside? Try the interactive demo from the Help panel.",
+        body: "Click ‘Get Started’ to create an account, and the dashboard takes it from there. Want to see the inside? Try the interactive demo from the Help panel.",
       },
     ],
   },
