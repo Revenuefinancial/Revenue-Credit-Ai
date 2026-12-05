@@ -34,7 +34,7 @@ create table if not exists public.orders (
   status                    text not null default 'pending'
                               check (status in ('pending', 'active', 'completed', 'canceled')),
   amount_cents              integer,
-  interval                  text check (interval in ('one_time', 'per_round')),
+  interval                  text check (interval in ('one_time', 'per_round', 'monthly')),
   stripe_checkout_session_id text,
   stripe_customer_id        text,
   stripe_subscription_id    text,
@@ -43,6 +43,7 @@ create table if not exists public.orders (
   updated_at                timestamptz not null default now()
 );
 create index if not exists orders_user_id_idx on public.orders (user_id);
+create index if not exists orders_stripe_subscription_id_idx on public.orders (stripe_subscription_id);
 
 -- credit_reports (client uploads) ────────────────────────────────────
 create table if not exists public.credit_reports (

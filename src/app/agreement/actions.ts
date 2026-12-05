@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe } from "@/lib/stripe";
 import type { Agreement, Order } from "@/lib/types";
+import { paymentIntentForInvoice } from "@/lib/billing";
 import { requireUser } from "@/lib/auth";
 import { notifyAdminAgreementSigned } from "@/lib/notifications";
 import {
@@ -93,10 +94,11 @@ export async function cancelAgreement(): Promise<AgreementState> {
     .from("agreements")
     .select("*")
     .eq("user_id", user.id);
-  if (!agreementStatus((rows as Agreement[] | null) ?? null).cancelable) {
+  const status = agreementStatus((rows as Agreement[] | null) ?? null);
+  if (!status.cancelable) {
     return {
       error:
-        "Your 3-business-day cancellation window has passed. Please contact us to cancel your plan.",
+        "Your 3-business-day cancellation window has passed. You can still cancel your monthly plan from your dashboard to stop future charges.",
     };
   }
 
@@ -108,7 +110,7 @@ export async function cancelAgreement(): Promise<AgreementState> {
     .is("canceled_at", null);
   if (error) return { error: `Could not cancel: ${error.message}` };
 
-  const refund = await refundPaidOrders(user.id);
+  const refund = await refundPaidOrders(user.id, status.acceptedAt);
 
   revalidatePath("/agreement");
   revalidatePath("/dashboard");
@@ -127,36 +129,56 @@ export async function cancelAgreement(): Promise<AgreementState> {
   };
 }
 
-// Full refund of every paid order for this client, marking each canceled.
+// Full refund of every payment made since this agreement was signed, marking
+// each order canceled, then ends any monthly subscription so the client is
+// never charged again. Payments from before this signing (e.g. a client who
+// re-signed an updated agreement) are not part of this cancellation.
 // The idempotency key makes a double-click or retry safe: Stripe returns the
 // original refund instead of issuing a second one.
 async function refundPaidOrders(
   userId: string,
+  signedAt: string | null,
 ): Promise<{ refunded: number; failed: number }> {
   const admin = createAdminClient();
-  const { data } = await admin
+  const stripe = getStripe();
+  let query = admin
     .from("orders")
     .select("*")
     .eq("user_id", userId)
     .in("status", ["active", "completed"]);
+  if (signedAt) query = query.gte("created_at", signedAt);
+  const { data } = await query;
   const paid = (data as Order[] | null) ?? [];
 
   let refunded = 0;
   let failed = 0;
+  const subscriptions = new Set<string>();
   for (const order of paid) {
-    if (!order.stripe_payment_intent_id) {
+    if (order.stripe_subscription_id) subscriptions.add(order.stripe_subscription_id);
+
+    let paymentIntentId = order.stripe_payment_intent_id;
+    // A subscription's first payment can arrive without its payment intent
+    // recorded; look it up from the subscription's latest invoice.
+    if (!paymentIntentId && order.stripe_subscription_id) {
+      paymentIntentId = await firstPaymentIntent(order.stripe_subscription_id);
+    }
+    if (!paymentIntentId) {
       failed += 1;
       console.error("[cancel] paid order has no payment intent", order.id);
       continue;
     }
     try {
-      await getStripe().refunds.create(
-        { payment_intent: order.stripe_payment_intent_id },
-        { idempotencyKey: `cancel-refund-${order.stripe_payment_intent_id}` },
+      await stripe.refunds.create(
+        { payment_intent: paymentIntentId },
+        { idempotencyKey: `cancel-refund-${paymentIntentId}` },
       );
       await admin
         .from("orders")
-        .update({ status: "canceled", updated_at: new Date().toISOString() })
+        .update({
+          status: "canceled",
+          stripe_payment_intent_id: paymentIntentId,
+          updated_at: new Date().toISOString(),
+        })
         .eq("id", order.id);
       refunded += 1;
     } catch (err) {
@@ -164,5 +186,29 @@ async function refundPaidOrders(
       console.error("[cancel] refund failed", order.id, err);
     }
   }
+
+  // End the monthly plan immediately — no more charges.
+  for (const subId of subscriptions) {
+    try {
+      await stripe.subscriptions.cancel(subId);
+    } catch (err) {
+      failed += 1;
+      console.error("[cancel] could not end subscription", subId, err);
+    }
+  }
   return { refunded, failed };
+}
+
+async function firstPaymentIntent(subscriptionId: string): Promise<string | null> {
+  try {
+    const sub = await getStripe().subscriptions.retrieve(subscriptionId);
+    const invoiceId =
+      typeof sub.latest_invoice === "string"
+        ? sub.latest_invoice
+        : (sub.latest_invoice?.id ?? null);
+    return invoiceId ? await paymentIntentForInvoice(getStripe(), invoiceId) : null;
+  } catch (err) {
+    console.error("[cancel] could not look up subscription", subscriptionId, err);
+    return null;
+  }
 }

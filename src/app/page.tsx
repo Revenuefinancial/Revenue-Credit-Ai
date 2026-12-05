@@ -1,5 +1,12 @@
 import Link from "next/link";
-import { BRAND, PLANS, formatPrice, SMARTCREDIT_URL, BOOKING_URL } from "@/lib/config";
+import {
+  BRAND,
+  ACTIVE_PLANS,
+  formatPrice,
+  termLabel,
+  SMARTCREDIT_URL,
+  BOOKING_URL,
+} from "@/lib/config";
 import { FAQS } from "@/lib/faq";
 
 const STEPS = [
@@ -15,8 +22,8 @@ const STEPS = [
   },
   {
     n: 3,
-    h: "Mail it your way",
-    p: "Print and mail letters yourself with our DIY plan, or let us print, stuff, stamp, and certified-mail every round for you.",
+    h: "We mail it for you",
+    p: "Our team prints, stuffs, stamps, and certified-mails every round for you, then tracks the bureaus' responses.",
   },
 ];
 
@@ -31,7 +38,7 @@ const TESTIMONIALS = [
   },
   {
     quote:
-      "The DIY plan is wild. Letters were ready in 10 minutes and four of six items got deleted in the first round.",
+      "Letters were ready in 10 minutes and four of six items got deleted in the first round.",
     name: "Priya R.",
     city: "Houston, TX",
     delta: "+78",
@@ -79,7 +86,7 @@ export default function LandingPage() {
             href="/signup"
             className="rounded-[10px] bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-2"
           >
-            Free score check
+            Get Started
           </Link>
         </div>
       </nav>
@@ -97,8 +104,8 @@ export default function LandingPage() {
           </h1>
           <p className="mt-5 max-w-lg text-lg text-muted">
             Upload your three-bureau report. Our AI drafts professional dispute
-            letters in seconds — pick DIY to mail them yourself, or Done-For-You
-            and we&apos;ll certified-mail every round on your behalf.
+            letters in seconds, and we&apos;ll certified-mail every round on
+            your behalf.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <a
@@ -107,13 +114,7 @@ export default function LandingPage() {
               rel="noopener noreferrer"
               className="rounded-[12px] bg-ink px-6 py-3 font-semibold text-white transition hover:-translate-y-0.5 hover:bg-brand"
             >
-              Pull free credit report →
-            </a>
-            <a
-              href="#how"
-              className="rounded-[12px] border border-line bg-surface px-6 py-3 font-medium text-ink transition hover:bg-line-soft"
-            >
-              See how it works
+              Pull Credit Report →
             </a>
             {BOOKING_URL && (
               <a
@@ -241,10 +242,12 @@ export default function LandingPage() {
       <section id="pricing" className="mx-auto max-w-5xl px-6 py-20">
         <div className="mb-12 text-center">
           <h2 className="text-3xl font-bold tracking-tight">Simple, fair pricing.</h2>
-          <p className="mt-2 text-muted">No subscriptions. No surprise fees.</p>
+          <p className="mt-2 text-muted">
+            Six monthly payments, then billing stops. Cancel anytime. No surprise fees.
+          </p>
         </div>
-        <div className="grid gap-6 md:grid-cols-2">
-          {Object.values(PLANS).map((plan) => {
+        <div className="mx-auto grid max-w-md gap-6">
+          {ACTIVE_PLANS.map((plan) => {
             const price = formatPrice(plan);
             return (
               <article
@@ -253,7 +256,7 @@ export default function LandingPage() {
                   plan.featured ? "border-brand shadow-[0_20px_50px_-20px_rgba(29,78,216,0.4)]" : "border-line"
                 }`}
               >
-                {plan.featured && (
+                {plan.featured && ACTIVE_PLANS.length > 1 && (
                   <span className="absolute -top-3 left-8 rounded-full bg-brand px-3 py-1 text-[11px] font-bold tracking-wide text-white">
                     MOST POPULAR
                   </span>
@@ -264,6 +267,11 @@ export default function LandingPage() {
                   <span className="text-4xl font-extrabold">{price.amount}</span>
                   <span className="text-sm text-muted">{price.unit}</span>
                 </div>
+                {termLabel(plan) && (
+                  <p className="mt-1 text-sm font-medium text-ink-2">
+                    {termLabel(plan)}
+                  </p>
+                )}
                 <ul className="mt-6 space-y-2.5 text-sm">
                   {plan.features.map((f) => (
                     <li key={f} className="flex gap-2">
@@ -280,7 +288,7 @@ export default function LandingPage() {
                       : "border border-line text-ink hover:bg-line-soft"
                   }`}
                 >
-                  {plan.featured ? "Get Done-For-You" : "Start with DIY"}
+                  Get {plan.name}
                 </Link>
               </article>
             );

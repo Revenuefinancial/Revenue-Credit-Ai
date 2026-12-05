@@ -16,9 +16,9 @@ export default function TermsPage() {
       <H2>1. Our services</H2>
       <p>
         We provide tools and assistance for identifying potentially inaccurate
-        items on your credit reports and preparing dispute letters. We offer a
-        DIY package (you mail the letters yourself) and a Done-For-You package
-        (we prepare and mail letters on your behalf).
+        items on your credit reports and preparing dispute letters. Our
+        Done-For-You plan includes preparing and mailing dispute letters on
+        your behalf and tracking the bureaus&apos; responses.
       </p>
 
       <H2>2. No guaranteed results</H2>
@@ -38,11 +38,15 @@ export default function TermsPage() {
       <H2>4. Payments</H2>
       <p>
         Fees are displayed at checkout and processed securely through Stripe.
-        Your card is charged in full at checkout, and Done-For-You rounds are
-        billed per round. If you cancel your service agreement within three
-        business days of signing, your payment is refunded in full. Otherwise,
-        except as provided in our refund policy or where required by law, fees
-        are non-refundable once work has begun.
+        Done-For-You is six monthly payments of $99 ($594 total): your card is
+        charged at checkout and then automatically once a month, and billing
+        stops on its own after the sixth payment. You can cancel anytime from
+        your dashboard; cancelling stops future charges and your plan stays
+        active until the end of the month you&apos;ve paid for.
+        If you cancel your service agreement within three business days of
+        signing, your payment is refunded in full. Otherwise, except as
+        provided in our refund policy or where required by law, fees are
+        non-refundable once work has begun.
       </p>
 
       <H2>5. Cancellation</H2>

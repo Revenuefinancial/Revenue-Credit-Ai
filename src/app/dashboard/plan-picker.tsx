@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PLANS, formatPrice, type PlanId } from "@/lib/config";
+import { ACTIVE_PLANS, formatPrice, termLabel, type PlanId } from "@/lib/config";
 
 export function PlanPicker() {
   const [loading, setLoading] = useState<PlanId | null>(null);
@@ -33,8 +33,8 @@ export function PlanPicker() {
 
   return (
     <div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {(Object.values(PLANS) as (typeof PLANS)[PlanId][]).map((plan) => {
+      <div className="grid max-w-md gap-4">
+        {ACTIVE_PLANS.map((plan) => {
           const price = formatPrice(plan);
           return (
             <div
@@ -47,7 +47,7 @@ export function PlanPicker() {
             >
               <div className="flex items-baseline justify-between">
                 <h3 className="font-bold text-ink">{plan.name}</h3>
-                {plan.featured && (
+                {plan.featured && ACTIVE_PLANS.length > 1 && (
                   <span className="rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-white">
                     Popular
                   </span>
@@ -60,6 +60,13 @@ export function PlanPicker() {
                 </span>
                 <span className="ml-1 text-sm text-muted">{price.unit}</span>
               </p>
+              {plan.interval === "monthly" && (
+                <p className="mt-1 text-xs text-muted">
+                  {termLabel(plan) ? `${termLabel(plan)}. ` : ""}Charged today,
+                  then monthly; billing stops automatically after the last
+                  payment. Cancel anytime from your dashboard.
+                </p>
+              )}
               <ul className="mt-4 space-y-1.5 text-sm text-ink-2">
                 {plan.features.map((f) => (
                   <li key={f} className="flex gap-2">
@@ -77,7 +84,7 @@ export function PlanPicker() {
                     : "bg-ink text-white hover:opacity-90"
                 }`}
               >
-                {loading === plan.id ? "Redirecting…" : `Choose ${plan.name}`}
+                {loading === plan.id ? "Redirecting…" : `Start ${plan.name}`}
               </button>
             </div>
           );

@@ -6,15 +6,16 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { PLANS, type PlanId } from "@/lib/config";
 import { agreementStatus } from "@/lib/compliance";
 import { baseUrlFromRequest } from "@/lib/url";
-import type { Agreement } from "@/lib/types";
+import { hasLiveSubscription } from "@/lib/billing";
+import type { Agreement, Order } from "@/lib/types";
 
 export const runtime = "nodejs";
 
 // Creates a Stripe Checkout Session for the chosen plan and returns its URL.
-// Each checkout is a one-time payment (one package / one dispute round). DFY's
-// "per round" billing = a fresh checkout per round, so the client is never
-// auto-charged for a round that didn't happen. Switch to `mode: "subscription"`
-// with a recurring price if Joseph later wants automatic monthly billing.
+// Done-For-You is six $99 monthly payments (since Dec 2026): Checkout runs in
+// `subscription` mode, charges the first month immediately, and Stripe bills
+// monthly after that; the webhook ends billing after the sixth payment. Retired plans (DIY) can't be
+// bought. Renewals and cancellations arrive via the Stripe webhook.
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) {
@@ -30,7 +31,7 @@ export async function POST(req: NextRequest) {
   }
 
   const plan = PLANS[planId];
-  if (!plan) {
+  if (!plan || plan.retired) {
     return NextResponse.json({ error: "Unknown plan" }, { status: 400 });
   }
 
@@ -51,13 +52,29 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // One monthly subscription at a time — a second would double-bill. (Older
+  // one-time orders don't block: those clients can move to the monthly plan.)
+  const { data: existing } = await supabase
+    .from("orders")
+    .select("*")
+    .eq("user_id", user.id);
+  if (((existing as Order[] | null) ?? []).some(hasLiveSubscription)) {
+    return NextResponse.json(
+      { error: "You already have an active plan." },
+      { status: 409 },
+    );
+  }
+
   const appUrl = baseUrlFromRequest(req);
   const stripe = getStripe();
+  const metadata = { user_id: user.id, plan_id: plan.id };
+  const recurring = plan.interval === "monthly";
   const session = await stripe.checkout.sessions.create({
-    mode: "payment",
+    mode: recurring ? "subscription" : "payment",
     customer_email: user.email ?? undefined,
     client_reference_id: user.id,
-    metadata: { user_id: user.id, plan_id: plan.id },
+    metadata,
+    ...(recurring ? { subscription_data: { metadata } } : {}),
     line_items: [
       {
         quantity: 1,
@@ -65,6 +82,7 @@ export async function POST(req: NextRequest) {
           currency: "usd",
           unit_amount: plan.amountCents,
           product_data: { name: plan.name, description: plan.tagline },
+          ...(recurring ? { recurring: { interval: "month" as const } } : {}),
         },
       },
     ],

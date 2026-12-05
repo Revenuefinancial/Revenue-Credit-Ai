@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { BRAND, PLANS, formatPrice } from "@/lib/config";
+import { BRAND, ACTIVE_PLANS, formatPrice, termLabel } from "@/lib/config";
 import { ViewTutorialButton } from "@/app/view-tutorial-button";
 
 export const metadata: Metadata = {
@@ -17,8 +17,8 @@ const CLIENT_STEPS = [
   },
   {
     n: 2,
-    h: "Choose a plan",
-    p: "Pick DIY (you print and mail the letters) or Done-For-You (we certified-mail every round for you). You can decide later — the dashboard guides you.",
+    h: "Start your plan",
+    p: "Done-For-You is $99 a month for six months ($594 total): we draft and certified-mail every round for you. You can start whenever you're ready — the dashboard guides you.",
   },
   {
     n: 3,
@@ -95,7 +95,7 @@ const FAQS = [
   },
   {
     q: "What do I do with a letter once it's ready?",
-    a: "Open it from Step 3 on your dashboard. Fill in the few bracketed blanks (your address, account numbers), then print it or save it as a PDF. On DIY you mail it yourself; on Done-For-You the team certified-mails every round for you.",
+    a: "Open it from Step 3 on your dashboard. Fill in the few bracketed blanks (your address, account numbers), then print it or save it as a PDF for your records. The team certified-mails every round for you.",
   },
   {
     q: "Why do I have to upload my ID and other documents?",
@@ -228,10 +228,10 @@ export default function HowItWorksPage() {
       {/* Plans recap */}
       <section className="mx-auto max-w-3xl px-6 py-12">
         <h2 className="mb-6 text-2xl font-bold tracking-tight">
-          The two plans
+          Our plan
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {Object.values(PLANS).map((plan) => {
+        <div className="grid gap-4">
+          {ACTIVE_PLANS.map((plan) => {
             const price = formatPrice(plan);
             return (
               <div
@@ -246,6 +246,11 @@ export default function HowItWorksPage() {
                   </span>
                   <span className="text-sm text-muted">{price.unit}</span>
                 </div>
+                {termLabel(plan) && (
+                  <p className="mt-1 text-sm font-medium text-ink-2">
+                    {termLabel(plan)}
+                  </p>
+                )}
               </div>
             );
           })}

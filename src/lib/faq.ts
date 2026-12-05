@@ -9,8 +9,8 @@ export const FAQS = [
     a: "No. Pulling your three-bureau report through our partner is a soft inquiry, so there is no hard inquiry and no impact on your score.",
   },
   {
-    q: "What's the difference between DIY and Done-For-You?",
-    a: "With DIY, our AI drafts your dispute letters and you print and mail them yourself. With Done-For-You, our team reviews, prints, and certified-mails every round for you, then tracks the bureaus' responses.",
+    q: "How does billing work?",
+    a: "Done-For-You is $99 per month for six months ($594 total). Your card is charged when you start, then once a month; billing stops automatically after the sixth payment. Each month our team reviews, prints, and certified-mails your dispute letters, then tracks the bureaus' responses. Cancel within three business days of signing your agreement for a full refund, or cancel anytime after that from your dashboard to stop future charges."
   },
   {
     q: "How long does it take to see results?",
