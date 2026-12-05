@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { PLANS, formatPrice } from "@/lib/config";
 
-// Lets an active Done-For-You client pay for the next dispute round. DFY is
-// billed per round (a fresh one-time checkout each time), so this reuses the
-// same /api/stripe/checkout endpoint with the "dfy" plan.
+// For clients on an older one-time purchase (DIY, or Done-For-You paid per
+// round): moves them onto the $99/month Done-For-You plan through the same
+// /api/stripe/checkout endpoint.
 export function BuyRoundButton() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,8 +42,9 @@ export function BuyRoundButton() {
           Ready for your next dispute round?
         </p>
         <p className="mt-1 text-sm text-ink-2">
-          Each round is {price.amount} — we draft and certified-mail a fresh set
-          of letters, then track the new 35-day bureau clock for you.
+          Done-For-You is now {price.amount} per month — each month we draft and
+          certified-mail your next round and track the 35-day bureau clock for
+          you. Cancel anytime.
         </p>
       </div>
       <button
@@ -51,7 +52,7 @@ export function BuyRoundButton() {
         disabled={loading}
         className="flex-none rounded-rc bg-brand px-5 py-3 font-semibold text-white transition hover:bg-brand-2 disabled:opacity-60"
       >
-        {loading ? "Redirecting…" : `Buy next round · ${price.amount}`}
+        {loading ? "Redirecting…" : `Start monthly plan · ${price.amount}/mo`}
       </button>
       {error && <p className="text-sm text-[var(--rc-red)]">{error}</p>}
     </div>

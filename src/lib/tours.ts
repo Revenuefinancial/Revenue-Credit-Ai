@@ -40,7 +40,7 @@ export const TOURS: Record<string, Tour> = {
       {
         sel: "header h1",
         title: "The promise",
-        body: "The headline sets the expectation: upload a report, get AI-drafted dispute letters, choose DIY or Done-For-You.",
+        body: "The headline sets the expectation: upload a report, get AI-drafted dispute letters, and the team certified-mails them.",
       },
       {
         sel: "header aside",
@@ -50,12 +50,12 @@ export const TOURS: Record<string, Tour> = {
       {
         sel: "#how",
         title: "How it works",
-        body: "The three-step explainer: pull your report, the AI drafts your disputes, then mail them your way.",
+        body: "The three-step explainer: pull your report, the AI drafts your disputes, then the team mails them for you.",
       },
       {
         sel: "#pricing",
         title: "Pricing",
-        body: "Two plans — DIY (one-time) and Done-For-You (per round). Clicking a plan sends the visitor into signup with that plan pre-selected.",
+        body: "One plan — Done-For-You at $99 per month, cancel anytime. Clicking it sends the visitor into signup with the plan pre-selected.",
       },
       {
         title: "That's the homepage",
@@ -74,8 +74,8 @@ export const TOURS: Record<string, Tour> = {
       },
       {
         sel: '[data-tour="plan"]',
-        title: "1. Choose your plan",
-        body: "Until a plan is active, you pick DIY (you print and mail the letters) or Done-For-You (we certified-mail every round). Once you're set up, this section steps aside.",
+        title: "1. Start your plan",
+        body: "Until your plan is active, this is where you start Done-For-You ($99 a month — we certified-mail every round). Once you're set up, it shows your plan and lets you cancel anytime.",
       },
       {
         sel: '[data-tour="score"]',

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { signOut } from "@/app/auth/actions";
 import { TutorialsHub } from "@/app/admin/tutorials-hub";
 import { BRAND, PLANS } from "@/lib/config";
+import { isPlanLive } from "@/lib/billing";
 import type {
   Order,
   Profile,
@@ -121,7 +122,7 @@ export default async function AdminPage() {
       const activeOrders = co.filter(
         (o) => o.status === "active" || o.status === "completed",
       );
-      const active = activeOrders[0];
+      const active = co.find(isPlanLive);
       const paid = activeOrders.reduce((sum, o) => sum + (o.amount_cents ?? 0), 0);
 
       // Compliance: where this client stands on the signed agreement.
@@ -144,8 +145,16 @@ export default async function AdminPage() {
       return {
         client: c,
         isSelf: c.id === admin.id,
-        plan: active ? PLANS[active.plan_id].name : "—",
-        status: active ? "Active" : co.length ? "Pending" : "No order",
+        plan: active
+          ? `${PLANS[active.plan_id].name}${active.interval === "monthly" ? " (monthly)" : ""}`
+          : "—",
+        status: active
+          ? "Active"
+          : activeOrders.length
+            ? "Ended"
+            : co.length
+              ? "Pending"
+              : "No order",
         reports: allReports.filter((r) => r.user_id === c.id).length,
         letters: allLetters.filter((l) => l.user_id === c.id).length,
         paid,

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth";
 import { signOut } from "@/app/auth/actions";
-import { BRAND, PLANS, SMARTCREDIT_URL, BOOKING_URL } from "@/lib/config";
+import { BRAND, PLANS, SMARTCREDIT_URL, BOOKING_URL, formatPrice } from "@/lib/config";
 import { FAQS } from "@/lib/faq";
 import type {
   Order,
@@ -21,6 +21,9 @@ import { UploadForm } from "./upload-form";
 import { VerificationPanel } from "./verification-panel";
 import { PlanPicker } from "./plan-picker";
 import { BuyRoundButton } from "./buy-round-button";
+import { ManagePlan } from "./manage-plan";
+import { hasLiveSubscription, isPlanLive, currentPeriodEnd } from "@/lib/billing";
+import { getStripe, stripeConfigured } from "@/lib/stripe";
 import { DownloadButton } from "./download-button";
 import { AddressForm } from "./address-form";
 import { DisputeJourney } from "./dispute-journey";
@@ -95,9 +98,23 @@ export default async function DashboardPage() {
     (verifications as VerificationDocument[] | null) ?? [];
 
   const prof = profile as Profile | null;
-  const activeOrder = (orders as Order[] | null)?.find(
-    (o) => o.status === "active" || o.status === "completed",
-  );
+  const myOrders = (orders as Order[] | null) ?? [];
+  const activeOrder = myOrders.find(isPlanLive);
+  // Monthly subscription status comes from Stripe (renewal date, pending cancel).
+  const subscriptionOrder = myOrders.find(hasLiveSubscription);
+  let periodEnd: string | null = null;
+  let cancelAtPeriodEnd = false;
+  if (subscriptionOrder?.stripe_subscription_id && stripeConfigured()) {
+    try {
+      const sub = await getStripe().subscriptions.retrieve(
+        subscriptionOrder.stripe_subscription_id,
+      );
+      periodEnd = currentPeriodEnd(sub);
+      cancelAtPeriodEnd = sub.cancel_at_period_end || Boolean(sub.cancel_at);
+    } catch (err) {
+      console.error("[dashboard] could not load subscription", err);
+    }
+  }
   const fmtDeadline = (iso: string | null) =>
     iso
       ? new Date(iso).toLocaleString(undefined, {
@@ -138,7 +155,7 @@ export default async function DashboardPage() {
         <p className="mt-1 text-muted">
           {activeOrder
             ? `Your ${PLANS[activeOrder.plan_id].name} plan is active.`
-            : "Choose a plan to get started with your credit repair."}
+            : "Start your plan to get going with your credit repair."}
         </p>
 
         {/* Right-to-cancel notice — visible during the 3-business-day window */}
@@ -187,13 +204,13 @@ export default async function DashboardPage() {
         {/* Plan selection (only until a plan is active) */}
         {!activeOrder &&
           (agreement.accepted ? (
-            <Section title="Choose your plan" tourId="plan">
+            <Section title="Start your plan" tourId="plan">
               <PlanPicker />
             </Section>
           ) : (
-            <Section title="Choose your plan" tourId="plan">
+            <Section title="Start your plan" tourId="plan">
               <p className="text-sm text-ink-2">
-                Before you can purchase a plan, federal law requires you to review
+                Before you can start a plan, federal law requires you to review
                 your credit-repair rights and sign our service agreement. It only
                 takes a minute, and you can cancel free of charge within three
                 business days.
@@ -207,11 +224,38 @@ export default async function DashboardPage() {
             </Section>
           ))}
 
-        {/* Next-round repurchase — only for an active Done-For-You client */}
-        {activeOrder?.plan_id === "dfy" && (
-          <Section title="Continue your disputes" tourId="next-round">
-            <BuyRoundButton />
+        {/* Monthly plan: status + cancel anytime */}
+        {subscriptionOrder ? (
+          <Section title="Your plan" tourId="next-round">
+            <ManagePlan
+              price={formatPrice(PLANS.dfy).amount}
+              periodEnd={periodEnd}
+              cancelAtPeriodEnd={cancelAtPeriodEnd}
+              inCancelWindow={agreement.cancelable}
+            />
           </Section>
+        ) : (
+          // Older one-time purchase → offer the monthly plan for the next round.
+          activeOrder && (
+            <Section title="Continue your disputes" tourId="next-round">
+              {agreement.accepted ? (
+                <BuyRoundButton />
+              ) : (
+                <div>
+                  <p className="text-sm text-ink-2">
+                    Our service agreement has been updated. Please review and
+                    sign it before continuing.
+                  </p>
+                  <Link
+                    href="/agreement"
+                    className="mt-4 inline-block rounded-rc bg-brand px-5 py-3 font-semibold text-white transition hover:bg-brand-2"
+                  >
+                    Review &amp; sign the agreement →
+                  </Link>
+                </div>
+              )}
+            </Section>
+          )
         )}
 
         {/* Score progress — chart + self-report */}

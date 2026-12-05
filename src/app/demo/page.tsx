@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BRAND, PLANS, formatPrice } from "@/lib/config";
+import { BRAND, ACTIVE_PLANS, formatPrice } from "@/lib/config";
 import {
   DISCLOSURE_TITLE,
   DISCLOSURE_POINTS,
@@ -205,7 +205,7 @@ const CHAPTERS: Chapter[] = [
   {
     title: "The finished letter",
     caption:
-      "This is what the client opens and prints. Clean, on-letterhead, with bracketed blanks for their address and account numbers. DIY clients mail it themselves; Done-For-You clients have your team certified-mail it.",
+      "This is what the client opens and prints. Clean, on-letterhead, with bracketed blanks for their address and account numbers. Your team certified-mails it for them.",
     screen: "letterPrint",
   },
 ];
@@ -369,8 +369,8 @@ function DemoLanding() {
           </h1>
           <p className="mt-5 max-w-lg text-lg text-muted">
             Upload your three-bureau report. Our AI drafts professional dispute
-            letters in seconds — pick DIY to mail them yourself, or
-            Done-For-You and we&apos;ll certified-mail every round.
+            letters in seconds, and we&apos;ll certified-mail every round on
+            your behalf.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <span className="rounded-[12px] bg-ink px-6 py-3 font-semibold text-white">
@@ -435,10 +435,12 @@ function DemoLanding() {
           <h2 className="text-3xl font-bold tracking-tight">
             Simple, fair pricing.
           </h2>
-          <p className="mt-2 text-muted">No subscriptions. No surprise fees.</p>
+          <p className="mt-2 text-muted">
+            One plan, billed monthly. Cancel anytime. No surprise fees.
+          </p>
         </div>
-        <div className="grid gap-6 md:grid-cols-2">
-          {Object.values(PLANS).map((plan) => {
+        <div className="mx-auto grid max-w-md gap-6">
+          {ACTIVE_PLANS.map((plan) => {
             const price = formatPrice(plan);
             return (
               <article
@@ -449,7 +451,7 @@ function DemoLanding() {
                     : "border-line"
                 }`}
               >
-                {plan.featured && (
+                {plan.featured && ACTIVE_PLANS.length > 1 && (
                   <span className="absolute -top-3 left-8 rounded-full bg-brand px-3 py-1 text-[11px] font-bold tracking-wide text-white">
                     MOST POPULAR
                   </span>
@@ -475,7 +477,7 @@ function DemoLanding() {
                       : "border border-line text-ink"
                   }`}
                 >
-                  {plan.featured ? "Get Done-For-You" : "Start with DIY"}
+                  Get {plan.name}
                 </span>
               </article>
             );
@@ -645,11 +647,11 @@ const DEMO_ROWS = [
   {
     name: "Priya Rao",
     email: "priya.r@email.com",
-    plan: "DIY Credit Repair",
+    plan: "Done-For-You",
     status: "Active",
     reports: 1,
     letters: 0,
-    paid: 3900,
+    paid: 9900,
     agreement: "In cancel window" as const,
     agreementSub: "2 days left to cancel for a full refund",
     disputed: 0,

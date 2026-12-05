@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { PLANS } from "@/lib/config";
+import { PLANS, intervalLabel } from "@/lib/config";
 import type {
   Order,
   Profile,
@@ -232,7 +232,7 @@ export default async function AdminClientPage({
                 >
                   <span className="text-ink-2">
                     <span className="font-semibold">{PLANS[o.plan_id].name}</span>{" "}
-                    · {o.interval === "per_round" ? "per round" : "one-time"} ·{" "}
+                    · {intervalLabel(o.interval)} ·{" "}
                     {new Date(o.created_at).toLocaleDateString()}
                   </span>
                   <span className="flex items-center gap-3">
@@ -248,7 +248,7 @@ export default async function AdminClientPage({
                             : "bg-line-soft text-muted"
                       }`}
                     >
-                      {o.status}
+                      {o.status === "completed" ? "paid" : o.status}
                     </span>
                   </span>
                 </li>

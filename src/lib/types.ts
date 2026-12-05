@@ -2,7 +2,7 @@ import type { PlanId } from "@/lib/config";
 
 export type Role = "client" | "admin";
 export type OrderStatus = "pending" | "active" | "completed" | "canceled";
-export type Interval = "one_time" | "per_round";
+export type Interval = "one_time" | "per_round" | "monthly";
 
 export interface Profile {
   id: string;
