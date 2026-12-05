@@ -26,6 +26,13 @@ export function hasLiveSubscription(order: Order): boolean {
   return order.status === "active" && order.interval === "monthly";
 }
 
+/** Payments collected so far on one subscription (refunded ones don't count). */
+export function paymentsMade(orders: Order[], subscriptionId: string): number {
+  return orders.filter(
+    (o) => o.stripe_subscription_id === subscriptionId && isPaid(o),
+  ).length;
+}
+
 /** True for any order that represents money actually collected. */
 export function isPaid(order: Order): boolean {
   return order.status === "active" || order.status === "completed";

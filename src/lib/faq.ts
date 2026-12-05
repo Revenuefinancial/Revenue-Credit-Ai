@@ -10,7 +10,7 @@ export const FAQS = [
   },
   {
     q: "How does billing work?",
-    a: "Done-For-You is $99 per month. Your card is charged when you start, then once a month until you cancel. Each month our team reviews, prints, and certified-mails your dispute letters, then tracks the bureaus' responses. Cancel within three business days of signing your agreement for a full refund, or cancel anytime after that from your dashboard to stop future charges."
+    a: "Done-For-You is $99 per month for six months ($594 total). Your card is charged when you start, then once a month; billing stops automatically after the sixth payment. Each month our team reviews, prints, and certified-mails your dispute letters, then tracks the bureaus' responses. Cancel within three business days of signing your agreement for a full refund, or cancel anytime after that from your dashboard to stop future charges."
   },
   {
     q: "How long does it take to see results?",

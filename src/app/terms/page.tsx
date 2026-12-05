@@ -38,10 +38,11 @@ export default function TermsPage() {
       <H2>4. Payments</H2>
       <p>
         Fees are displayed at checkout and processed securely through Stripe.
-        Done-For-You is a monthly subscription: your card is charged at
-        checkout and then automatically once a month until you cancel. You can
-        cancel anytime from your dashboard; cancelling stops future charges and
-        your plan stays active until the end of the month you&apos;ve paid for.
+        Done-For-You is six monthly payments of $99 ($594 total): your card is
+        charged at checkout and then automatically once a month, and billing
+        stops on its own after the sixth payment. You can cancel anytime from
+        your dashboard; cancelling stops future charges and your plan stays
+        active until the end of the month you&apos;ve paid for.
         If you cancel your service agreement within three business days of
         signing, your payment is refunded in full. Otherwise, except as
         provided in our refund policy or where required by law, fees are

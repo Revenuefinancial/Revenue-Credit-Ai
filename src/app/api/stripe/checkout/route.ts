@@ -12,9 +12,9 @@ import type { Agreement, Order } from "@/lib/types";
 export const runtime = "nodejs";
 
 // Creates a Stripe Checkout Session for the chosen plan and returns its URL.
-// Done-For-You is a $99/month subscription (since Dec 2026): Checkout runs in
+// Done-For-You is six $99 monthly payments (since Dec 2026): Checkout runs in
 // `subscription` mode, charges the first month immediately, and Stripe bills
-// monthly after that until the client cancels. Retired plans (DIY) can't be
+// monthly after that; the webhook ends billing after the sixth payment. Retired plans (DIY) can't be
 // bought. Renewals and cancellations arrive via the Stripe webhook.
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();

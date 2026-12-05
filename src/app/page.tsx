@@ -1,5 +1,12 @@
 import Link from "next/link";
-import { BRAND, ACTIVE_PLANS, formatPrice, SMARTCREDIT_URL, BOOKING_URL } from "@/lib/config";
+import {
+  BRAND,
+  ACTIVE_PLANS,
+  formatPrice,
+  termLabel,
+  SMARTCREDIT_URL,
+  BOOKING_URL,
+} from "@/lib/config";
 import { FAQS } from "@/lib/faq";
 
 const STEPS = [
@@ -236,7 +243,7 @@ export default function LandingPage() {
         <div className="mb-12 text-center">
           <h2 className="text-3xl font-bold tracking-tight">Simple, fair pricing.</h2>
           <p className="mt-2 text-muted">
-            One plan, billed monthly. Cancel anytime. No surprise fees.
+            Six monthly payments, then billing stops. Cancel anytime. No surprise fees.
           </p>
         </div>
         <div className="mx-auto grid max-w-md gap-6">
@@ -260,6 +267,11 @@ export default function LandingPage() {
                   <span className="text-4xl font-extrabold">{price.amount}</span>
                   <span className="text-sm text-muted">{price.unit}</span>
                 </div>
+                {termLabel(plan) && (
+                  <p className="mt-1 text-sm font-medium text-ink-2">
+                    {termLabel(plan)}
+                  </p>
+                )}
                 <ul className="mt-6 space-y-2.5 text-sm">
                   {plan.features.map((f) => (
                     <li key={f} className="flex gap-2">

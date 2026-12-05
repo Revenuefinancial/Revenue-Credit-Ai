@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe } from "@/lib/stripe";
-import { hasLiveSubscription } from "@/lib/billing";
+import { hasLiveSubscription, paymentsMade } from "@/lib/billing";
+import { PLANS } from "@/lib/config";
 import type { Order } from "@/lib/types";
 
 export interface PlanActionState {
@@ -32,9 +33,20 @@ async function setCancelAtPeriodEnd(cancel: boolean): Promise<PlanActionState> {
     .select("*")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
-  const order = ((data as Order[] | null) ?? []).find(hasLiveSubscription);
+  const all = (data as Order[] | null) ?? [];
+  const order = all.find(hasLiveSubscription);
   if (!order?.stripe_subscription_id) {
     return { error: "We couldn't find an active monthly plan on your account." };
+  }
+  const installments = PLANS[order.plan_id]?.installments;
+  if (
+    !cancel &&
+    installments &&
+    paymentsMade(all, order.stripe_subscription_id) >= installments
+  ) {
+    return {
+      error: `All ${installments} payments are complete, so your plan ends at the end of this month and you won't be charged again.`,
+    };
   }
 
   try {

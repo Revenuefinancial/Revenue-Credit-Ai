@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { signOut } from "@/app/auth/actions";
 import { TutorialsHub } from "@/app/admin/tutorials-hub";
 import { BRAND, PLANS } from "@/lib/config";
-import { isPlanLive } from "@/lib/billing";
+import { isPlanLive, paymentsMade } from "@/lib/billing";
 import type {
   Order,
   Profile,
@@ -146,7 +146,14 @@ export default async function AdminPage() {
         client: c,
         isSelf: c.id === admin.id,
         plan: active
-          ? `${PLANS[active.plan_id].name}${active.interval === "monthly" ? " (monthly)" : ""}`
+          ? `${PLANS[active.plan_id].name}${
+              active.interval === "monthly"
+                ? active.stripe_subscription_id &&
+                  PLANS[active.plan_id].installments
+                  ? ` (${paymentsMade(co, active.stripe_subscription_id)} of ${PLANS[active.plan_id].installments})`
+                  : " (monthly)"
+                : ""
+            }`
           : "—",
         status: active
           ? "Active"

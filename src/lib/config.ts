@@ -1,8 +1,9 @@
 // Central config. Pricing lives here (NOT hardcoded in components) so the
 // numbers are a one-line change.
 // 2026-06-12: DIY $39 one-time / Done-For-You $99 per round.
-// 2026-12-05: DIY retired; Done-For-You is the only plan, billed $99/month as a
-// Stripe subscription (charged at checkout, then every month until canceled).
+// 2026-12-05: DIY retired; Done-For-You is the only plan: six monthly payments
+// of $99 ($594 total) as a Stripe subscription — charged at checkout, then
+// monthly, and billing stops automatically after the sixth payment.
 // DIY stays defined (retired: true) so existing DIY orders still display.
 
 export const BRAND = {
@@ -20,6 +21,8 @@ export interface Plan {
   tagline: string;
   amountCents: number;
   interval: "one_time" | "per_round" | "monthly";
+  /** Monthly plans: number of payments before billing stops on its own. */
+  installments?: number;
   featured?: boolean;
   /** No longer sold: hidden from pricing + checkout, kept for old orders. */
   retired?: boolean;
@@ -48,8 +51,10 @@ export const PLANS: Record<PlanId, Plan> = {
     tagline: "We mail certified. You watch the score climb.",
     amountCents: 9900, // $99 per month
     interval: "monthly",
+    installments: 6, // 6 × $99 = $594, then billing stops
     featured: true,
     features: [
+      "6 monthly payments · $594 total, then billing stops",
       "AI-drafted dispute letters · all 3 bureaus",
       "Certified mail with USPS tracking",
       "Automatic follow-up rounds",
@@ -69,6 +74,13 @@ export function intervalLabel(interval: Plan["interval"] | null): string {
   if (interval === "monthly") return "per month";
   if (interval === "per_round") return "per round";
   return "one-time";
+}
+
+/** e.g. "for 6 months ($594 total)" — empty for plans without a fixed term. */
+export function termLabel(plan: Plan): string {
+  if (!plan.installments) return "";
+  const total = (plan.amountCents * plan.installments) / 100;
+  return `for ${plan.installments} months ($${total.toFixed(0)} total)`;
 }
 
 export function formatPrice(plan: Plan): { amount: string; unit: string } {

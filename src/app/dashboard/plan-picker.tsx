@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ACTIVE_PLANS, formatPrice, type PlanId } from "@/lib/config";
+import { ACTIVE_PLANS, formatPrice, termLabel, type PlanId } from "@/lib/config";
 
 export function PlanPicker() {
   const [loading, setLoading] = useState<PlanId | null>(null);
@@ -62,8 +62,9 @@ export function PlanPicker() {
               </p>
               {plan.interval === "monthly" && (
                 <p className="mt-1 text-xs text-muted">
-                  Charged today, then every month until you cancel. Cancel
-                  anytime from your dashboard.
+                  {termLabel(plan) ? `${termLabel(plan)}. ` : ""}Charged today,
+                  then monthly; billing stops automatically after the last
+                  payment. Cancel anytime from your dashboard.
                 </p>
               )}
               <ul className="mt-4 space-y-1.5 text-sm text-ink-2">

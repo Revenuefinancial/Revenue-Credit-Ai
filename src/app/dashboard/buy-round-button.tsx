@@ -42,9 +42,9 @@ export function BuyRoundButton() {
           Ready for your next dispute round?
         </p>
         <p className="mt-1 text-sm text-ink-2">
-          Done-For-You is now {price.amount} per month — each month we draft and
-          certified-mail your next round and track the 35-day bureau clock for
-          you. Cancel anytime.
+          Done-For-You is now {price.amount} per month for six months — each
+          month we draft and certified-mail your next round and track the
+          35-day bureau clock for you. Cancel anytime.
         </p>
       </div>
       <button

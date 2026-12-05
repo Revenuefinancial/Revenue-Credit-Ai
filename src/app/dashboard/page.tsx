@@ -22,7 +22,12 @@ import { VerificationPanel } from "./verification-panel";
 import { PlanPicker } from "./plan-picker";
 import { BuyRoundButton } from "./buy-round-button";
 import { ManagePlan } from "./manage-plan";
-import { hasLiveSubscription, isPlanLive, currentPeriodEnd } from "@/lib/billing";
+import {
+  hasLiveSubscription,
+  isPlanLive,
+  currentPeriodEnd,
+  paymentsMade,
+} from "@/lib/billing";
 import { getStripe, stripeConfigured } from "@/lib/stripe";
 import { DownloadButton } from "./download-button";
 import { AddressForm } from "./address-form";
@@ -229,6 +234,12 @@ export default async function DashboardPage() {
           <Section title="Your plan" tourId="next-round">
             <ManagePlan
               price={formatPrice(PLANS.dfy).amount}
+              paymentNumber={
+                subscriptionOrder.stripe_subscription_id
+                  ? paymentsMade(myOrders, subscriptionOrder.stripe_subscription_id)
+                  : 1
+              }
+              totalPayments={PLANS[subscriptionOrder.plan_id].installments ?? null}
               periodEnd={periodEnd}
               cancelAtPeriodEnd={cancelAtPeriodEnd}
               inCancelWindow={agreement.cancelable}

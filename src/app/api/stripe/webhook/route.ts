@@ -143,6 +143,22 @@ async function onInvoicePaid(stripe: Stripe, invoice: Stripe.Invoice) {
     stripe_payment_intent_id: paymentIntentId,
   });
 
+  // Fixed-length plan: once the last installment is paid, end the
+  // subscription when this month runs out so there's never another charge.
+  const installments = PLANS[planRow.plan_id]?.installments;
+  const paidSoFar =
+    rows.filter((r) => r.status === "active" || r.status === "completed")
+      .length + 1;
+  if (installments && paidSoFar >= installments) {
+    try {
+      await stripe.subscriptions.update(subscriptionId, {
+        cancel_at_period_end: true,
+      });
+    } catch (err) {
+      console.error("[webhook] could not schedule end of billing", subscriptionId, err);
+    }
+  }
+
   const planName = PLANS[planRow.plan_id]?.name ?? "your plan";
   const email = invoice.customer_email ?? null;
   await notifyPaymentSuccess(email, planName);

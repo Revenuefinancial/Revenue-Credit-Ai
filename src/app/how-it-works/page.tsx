@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { BRAND, ACTIVE_PLANS, formatPrice } from "@/lib/config";
+import { BRAND, ACTIVE_PLANS, formatPrice, termLabel } from "@/lib/config";
 import { ViewTutorialButton } from "@/app/view-tutorial-button";
 
 export const metadata: Metadata = {
@@ -18,7 +18,7 @@ const CLIENT_STEPS = [
   {
     n: 2,
     h: "Start your plan",
-    p: "Done-For-You is $99 a month: we draft and certified-mail every round for you. You can start whenever you're ready — the dashboard guides you.",
+    p: "Done-For-You is $99 a month for six months ($594 total): we draft and certified-mail every round for you. You can start whenever you're ready — the dashboard guides you.",
   },
   {
     n: 3,
@@ -246,6 +246,11 @@ export default function HowItWorksPage() {
                   </span>
                   <span className="text-sm text-muted">{price.unit}</span>
                 </div>
+                {termLabel(plan) && (
+                  <p className="mt-1 text-sm font-medium text-ink-2">
+                    {termLabel(plan)}
+                  </p>
+                )}
               </div>
             );
           })}

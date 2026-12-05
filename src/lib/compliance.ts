@@ -184,7 +184,7 @@ export const CONTRACT_POINTS: { heading: string; body: string }[] = [
   },
   {
     heading: "What we charge",
-    body: "The Done-For-You plan is $99 per month, shown on your dashboard before you pay. You can only start the plan after signing this agreement. Your card is charged $99 at checkout and then automatically every month on the same date until you cancel. You may cancel at any time from your dashboard; cancelling stops all future charges, and your plan remains active through the end of the month already paid for. If you cancel within three (3) business days of signing, your payment is refunded in full (see \"Your right to cancel\" below).",
+    body: "The Done-For-You plan is six (6) monthly payments of $99 ($594 total), shown on your dashboard before you pay. You can only start the plan after signing this agreement. Your card is charged $99 at checkout and then automatically every month on the same date; billing stops on its own after the sixth payment. You may cancel at any time from your dashboard; cancelling stops all future charges, and your plan remains active through the end of the month already paid for. If you cancel within three (3) business days of signing, your payment is refunded in full (see \"Your right to cancel\" below).",
   },
   {
     heading: "Expected timeline",

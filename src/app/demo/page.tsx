@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BRAND, ACTIVE_PLANS, formatPrice } from "@/lib/config";
+import { BRAND, ACTIVE_PLANS, formatPrice, termLabel } from "@/lib/config";
 import {
   DISCLOSURE_TITLE,
   DISCLOSURE_POINTS,
@@ -433,7 +433,7 @@ function DemoLanding() {
             Simple, fair pricing.
           </h2>
           <p className="mt-2 text-muted">
-            One plan, billed monthly. Cancel anytime. No surprise fees.
+            Six monthly payments, then billing stops. Cancel anytime. No surprise fees.
           </p>
         </div>
         <div className="mx-auto grid max-w-md gap-6">
@@ -459,6 +459,11 @@ function DemoLanding() {
                   <span className="text-4xl font-extrabold">{price.amount}</span>
                   <span className="text-sm text-muted">{price.unit}</span>
                 </div>
+                {termLabel(plan) && (
+                  <p className="mt-1 text-sm font-medium text-ink-2">
+                    {termLabel(plan)}
+                  </p>
+                )}
                 <ul className="mt-6 space-y-2.5 text-sm">
                   {plan.features.map((f) => (
                     <li key={f} className="flex gap-2">

@@ -55,7 +55,7 @@ export const TOURS: Record<string, Tour> = {
       {
         sel: "#pricing",
         title: "Pricing",
-        body: "One plan — Done-For-You at $99 per month, cancel anytime. Clicking it sends the visitor into signup with the plan pre-selected.",
+        body: "One plan — Done-For-You at $99 per month for six months ($594 total), cancel anytime. Clicking it sends the visitor into signup with the plan pre-selected.",
       },
       {
         title: "That's the homepage",
