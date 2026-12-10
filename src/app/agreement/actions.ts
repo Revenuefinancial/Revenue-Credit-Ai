@@ -66,8 +66,9 @@ export async function acceptAgreement(
     ip,
   }));
 
-  const supabase = await createClient();
-  const { error } = await supabase.from("agreements").insert(rows);
+  // Written with the service role: clients have no direct write access to
+  // agreements, so the deadline and timestamps can only come from this code.
+  const { error } = await createAdminClient().from("agreements").insert(rows);
   if (error) return { error: `Could not record acceptance: ${error.message}` };
 
   await notifyAdminAgreementSigned(user.email ?? null, fullName);
@@ -81,7 +82,7 @@ export async function acceptAgreement(
 }
 
 // Honors the consumer's 3-business-day right to cancel. Stamps canceled_at on
-// every current-version acceptance row (RLS lets a user update their own rows),
+// every current-version acceptance row (server-side, scoped to this user),
 // then fully refunds anything they've paid. Cards are charged at checkout, so
 // a cancellation inside the window must hand the money back automatically.
 export async function cancelAgreement(): Promise<AgreementState> {
@@ -102,7 +103,7 @@ export async function cancelAgreement(): Promise<AgreementState> {
     };
   }
 
-  const { error } = await supabase
+  const { error } = await createAdminClient()
     .from("agreements")
     .update({ canceled_at: new Date().toISOString() })
     .eq("user_id", user.id)
