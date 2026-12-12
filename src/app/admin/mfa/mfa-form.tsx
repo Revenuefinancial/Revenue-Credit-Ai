@@ -10,6 +10,7 @@ interface Enrollment {
   factorId: string;
   qrCode: string;
   secret: string;
+  uri: string;
 }
 
 export function MfaForm({ mode, email }: { mode: "enroll" | "verify"; email: string }) {
@@ -18,6 +19,7 @@ export function MfaForm({ mode, email }: { mode: "enroll" | "verify"; email: str
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [copied, setCopied] = useState(false);
   const started = useRef(false);
 
   useEffect(() => {
@@ -59,10 +61,26 @@ export function MfaForm({ mode, email }: { mode: "enroll" | "verify"; email: str
         );
         return;
       }
-      setEnrollment({ factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret });
+      setEnrollment({
+        factorId: data.id,
+        qrCode: data.totp.qr_code,
+        secret: data.totp.secret,
+        uri: data.totp.uri,
+      });
       setFactorId(data.id);
     })();
   }, [mode]);
+
+  async function copySecret() {
+    if (!enrollment) return;
+    try {
+      await navigator.clipboard.writeText(enrollment.secret);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -88,9 +106,18 @@ export function MfaForm({ mode, email }: { mode: "enroll" | "verify"; email: str
       {mode === "enroll" && (
         <div className="flex flex-col items-center gap-3 text-sm text-muted">
           <p className="self-start">
-            1. Scan this QR code with your authenticator app
-            {email ? ` (account: ${email})` : ""}.
+            1. Add this account to your authenticator app
+            {email ? ` (${email})` : ""}.
           </p>
+          {enrollment && (
+            <a
+              href={enrollment.uri}
+              className="w-full rounded-rc border border-brand px-4 py-3 text-center font-semibold text-brand transition hover:bg-bg"
+            >
+              On this phone? Open in authenticator app
+            </a>
+          )}
+          {enrollment && <p className="text-xs">On a computer? Scan this with your phone:</p>}
           {enrollment ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -104,12 +131,25 @@ export function MfaForm({ mode, email }: { mode: "enroll" | "verify"; email: str
             !error && <p>Preparing your QR code…</p>
           )}
           {enrollment && (
-            <p className="self-start text-xs">
-              Can&apos;t scan? Enter this key instead:{" "}
-              <span className="break-all font-mono text-ink">{enrollment.secret}</span>
-            </p>
+            <div className="w-full text-xs">
+              <p>Or enter this setup key in the app:</p>
+              <div className="mt-1 flex items-center gap-2">
+                <span className="flex-1 break-all rounded-rc border border-line bg-bg px-3 py-2 font-mono text-ink">
+                  {enrollment.secret}
+                </span>
+                <button
+                  type="button"
+                  onClick={copySecret}
+                  className="shrink-0 rounded-rc border border-line px-3 py-2 font-semibold text-ink transition hover:border-brand"
+                >
+                  {copied ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </div>
           )}
-          <p className="self-start">2. Enter the 6-digit code it shows.</p>
+          <p className="self-start">
+            2. Enter the 6-digit code the app shows for Revenue Credit AI.
+          </p>
         </div>
       )}
 
