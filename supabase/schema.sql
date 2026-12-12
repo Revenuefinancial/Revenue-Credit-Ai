@@ -396,6 +396,89 @@ create policy "verification-documents: admin read" on storage.objects
   for select using (bucket_id = 'verification-documents' and public.is_admin());
 
 -- ════════════════════════════════════════════════════════════════════
+-- ACCESS LOCKDOWN  (see migrations/2026-12-09-database-lockdown.sql)
+-- Runs last so it overrides the broader policies above: clients may write
+-- only the specific columns granted here; everything else is server-only.
+-- ════════════════════════════════════════════════════════════════════
+
+-- ── 1. No client writes anywhere by default ─────────────────────────
+revoke insert, update, delete, truncate on
+  public.profiles,
+  public.orders,
+  public.credit_reports,
+  public.dispute_letters,
+  public.letter_drafts,
+  public.dispute_items,
+  public.score_history,
+  public.agreements,
+  public.verification_documents
+from anon, authenticated;
+
+-- ── 2. profiles: a client may edit only their name, phone, address ──
+grant update (full_name, phone, mailing_address) on public.profiles to authenticated;
+
+drop policy if exists "profiles: update own or admin" on public.profiles;
+drop policy if exists "profiles: insert own"          on public.profiles;
+drop policy if exists "profiles: update own"          on public.profiles;
+create policy "profiles: update own" on public.profiles
+  for update to authenticated
+  using (id = auth.uid())
+  with check (id = auth.uid());
+-- Profile rows are created by the handle_new_user() trigger (security definer).
+
+-- ── 3. credit_reports: client uploads a new report, nothing else ────
+grant insert (user_id, file_path, file_name, file_size) on public.credit_reports to authenticated;
+
+drop policy if exists "credit_reports: insert own"          on public.credit_reports;
+drop policy if exists "credit_reports: update own or admin" on public.credit_reports;
+create policy "credit_reports: insert own" on public.credit_reports
+  for insert to authenticated
+  with check (
+    user_id = auth.uid()
+    and file_path like auth.uid()::text || '/%'
+  );
+
+-- ── 4. verification_documents: upload only; review is admin-only ───
+grant insert (user_id, category, doc_type, file_path, file_name, file_size)
+  on public.verification_documents to authenticated;
+
+drop policy if exists "verification_documents: insert own"          on public.verification_documents;
+drop policy if exists "verification_documents: update own or admin" on public.verification_documents;
+create policy "verification_documents: insert own" on public.verification_documents
+  for insert to authenticated
+  with check (
+    user_id = auth.uid()
+    and file_path like auth.uid()::text || '/%'
+  );
+
+-- ── 5. score_history: client logs a score for themselves ────────────
+grant insert (user_id, bureau, score, source) on public.score_history to authenticated;
+
+drop policy if exists "score_history: insert own"  on public.score_history;
+drop policy if exists "score_history: admin write" on public.score_history;
+create policy "score_history: insert own" on public.score_history
+  for insert to authenticated
+  with check (user_id = auth.uid() and source = 'smartcredit');
+
+-- ── 6. agreements: server-only writes (signing and cancelling) ──────
+drop policy if exists "agreements: insert own"          on public.agreements;
+drop policy if exists "agreements: update own or admin" on public.agreements;
+
+-- ── 7. Admin-only tables: the old "admin write" policies are no longer
+--       needed (admin code uses the service role) and the table grants are
+--       revoked above, so drop them to keep the rules easy to read.
+drop policy if exists "dispute_letters: admin write" on public.dispute_letters;
+drop policy if exists "letter_drafts: admin write"   on public.letter_drafts;
+drop policy if exists "dispute_items: admin write"   on public.dispute_items;
+
+-- ── 8. Upload buckets: enforce type and size at the storage layer ───
+update storage.buckets
+   set file_size_limit    = 10485760,  -- 10 MB
+       allowed_mime_types = array['application/pdf', 'image/png', 'image/jpeg', 'image/jpg']
+ where id in ('credit-reports', 'verification-documents', 'dispute-letters');
+
+
+-- ════════════════════════════════════════════════════════════════════
 -- POST-SETUP (manual):
 --   Promote the admin account after Joseph signs up once:
 --     update public.profiles set role = 'admin' where email = 'JOSEPH_EMAIL';
