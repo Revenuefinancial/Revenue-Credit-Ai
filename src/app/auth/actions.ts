@@ -1,6 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { ADMIN_SEEN_COOKIE } from "@/lib/admin-session";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { notifyWelcome, notifyAdminNewSignup } from "@/lib/notifications";
@@ -55,6 +57,9 @@ export async function signIn(
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { error: authErrorMessage(error) };
 
+  // Fresh sign-in: clear any old admin activity timestamp so the inactivity
+  // check starts over.
+  (await cookies()).delete(ADMIN_SEEN_COOKIE);
   redirect(safeNext(formData.get("next")));
 }
 
@@ -164,5 +169,6 @@ export async function updatePassword(
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  (await cookies()).delete(ADMIN_SEEN_COOKIE);
   redirect("/");
 }

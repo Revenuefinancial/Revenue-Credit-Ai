@@ -5,7 +5,7 @@
 // Access: the client can only reach their OWN approved draft (RLS). An admin
 // (service role) can build the packet for any client's draft.
 
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, hasAdminAccess } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildLetterPacket } from "@/lib/letter-pdf";
@@ -33,7 +33,10 @@ export async function GET(
     .select("role")
     .eq("id", user.id)
     .single();
-  const isAdmin = (profile as { role?: string } | null)?.role === "admin";
+  // Admin access needs the role AND two-step verification on this session.
+  const isAdmin =
+    (profile as { role?: string } | null)?.role === "admin" &&
+    (await hasAdminAccess(user.id));
   const db = isAdmin ? createAdminClient() : server;
 
   const { data } = await db.from("letter_drafts").select("*").eq("id", id).single();

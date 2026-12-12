@@ -121,6 +121,8 @@ create trigger on_auth_user_created
 -- ── Helper: is the current user an admin? ───────────────────────────
 -- Defined after the tables exist. SECURITY DEFINER so policies can check
 -- the role without triggering recursive RLS on the profiles table.
+-- Requires two-step verification (aal2) on the current session; see
+-- migrations/2026-12-12-admin-mfa.sql.
 create or replace function public.is_admin()
 returns boolean
 language sql
@@ -128,10 +130,11 @@ security definer
 set search_path = public
 stable
 as $$
-  select exists (
-    select 1 from public.profiles
-    where id = auth.uid() and role = 'admin'
-  );
+  select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'
+     and exists (
+       select 1 from public.profiles
+       where id = auth.uid() and role = 'admin'
+     );
 $$;
 
 -- ════════════════════════════════════════════════════════════════════
