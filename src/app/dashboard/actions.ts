@@ -10,25 +10,15 @@ import {
 } from "@/lib/notifications";
 import { categoryTitle } from "@/lib/verification";
 import type { VerificationCategory } from "@/lib/types";
+import { checkUpload } from "@/lib/upload-check";
 
 export interface UploadState {
   error?: string;
   message?: string;
 }
 
-const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
-const ALLOWED = new Set([
-  "application/pdf",
-  "image/png",
-  "image/jpeg",
-  "image/jpg",
-]);
 
 const CREDIT_BUCKET = "credit-reports";
-
-function sanitize(name: string): string {
-  return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80);
-}
 
 export async function uploadReport(
   _prev: UploadState,
@@ -37,22 +27,17 @@ export async function uploadReport(
   const user = await requireUser();
   const file = formData.get("file");
 
-  if (!(file instanceof File) || file.size === 0) {
-    return { error: "Please choose a file to upload." };
-  }
-  if (file.size > MAX_BYTES) {
-    return { error: "File is too large (max 10 MB)." };
-  }
-  if (!ALLOWED.has(file.type)) {
-    return { error: "Only PDF, PNG, or JPG files are accepted." };
-  }
+  // Checks the file's real contents, not just its name or declared type.
+  const checked = await checkUpload(file);
+  if (!checked.ok) return { error: checked.error };
+  const fileName = (file as File).name;
 
   const supabase = await createClient();
-  const path = `${user.id}/${Date.now()}-${sanitize(file.name)}`;
+  const path = `${user.id}/${Date.now()}-${checked.storageName}`;
 
   const { error: uploadError } = await supabase.storage
     .from(CREDIT_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: false });
+    .upload(path, checked.bytes, { contentType: checked.kind.mime, upsert: false });
   if (uploadError) {
     return { error: `Upload failed: ${uploadError.message}` };
   }
@@ -60,8 +45,8 @@ export async function uploadReport(
   const { error: insertError } = await supabase.from("credit_reports").insert({
     user_id: user.id,
     file_path: path,
-    file_name: file.name,
-    file_size: file.size,
+    file_name: fileName,
+    file_size: checked.size,
   });
   if (insertError) {
     return { error: `Could not save record: ${insertError.message}` };
@@ -99,22 +84,17 @@ export async function uploadVerificationDocument(
   }
   const category = categoryRaw as VerificationCategory;
 
-  if (!(file instanceof File) || file.size === 0) {
-    return { error: "Please choose a file to upload." };
-  }
-  if (file.size > MAX_BYTES) {
-    return { error: "File is too large (max 10 MB)." };
-  }
-  if (!ALLOWED.has(file.type)) {
-    return { error: "Only PDF, PNG, or JPG files are accepted." };
-  }
+  // Checks the file's real contents, not just its name or declared type.
+  const checked = await checkUpload(file);
+  if (!checked.ok) return { error: checked.error };
+  const fileName = (file as File).name;
 
   const supabase = await createClient();
-  const path = `${user.id}/${category}/${Date.now()}-${sanitize(file.name)}`;
+  const path = `${user.id}/${category}/${Date.now()}-${checked.storageName}`;
 
   const { error: uploadError } = await supabase.storage
     .from(VERIFICATION_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: false });
+    .upload(path, checked.bytes, { contentType: checked.kind.mime, upsert: false });
   if (uploadError) {
     return { error: `Upload failed: ${uploadError.message}` };
   }
@@ -126,8 +106,8 @@ export async function uploadVerificationDocument(
       category,
       doc_type: docType,
       file_path: path,
-      file_name: file.name,
-      file_size: file.size,
+      file_name: fileName,
+      file_size: checked.size,
     });
   if (insertError) {
     return { error: `Could not save record: ${insertError.message}` };

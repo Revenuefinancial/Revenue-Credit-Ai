@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkUpload } from "@/lib/upload-check";
 import {
   notifyLetterReady,
   notifyVerificationApproved,
@@ -22,12 +23,6 @@ export interface LetterState {
   message?: string;
 }
 
-const MAX_BYTES = 10 * 1024 * 1024;
-const ALLOWED = new Set(["application/pdf", "image/png", "image/jpeg", "image/jpg"]);
-
-function sanitize(name: string): string {
-  return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80);
-}
 
 export async function uploadLetter(
   _prev: LetterState,
@@ -45,17 +40,16 @@ export async function uploadLetter(
   if (!(file instanceof File) || file.size === 0) {
     return { error: "Please choose a letter file to upload." };
   }
-  if (file.size > MAX_BYTES) return { error: "File is too large (max 10 MB)." };
-  if (!ALLOWED.has(file.type)) {
-    return { error: "Only PDF, PNG, or JPG files are accepted." };
-  }
+  // Checks the file's real contents, not just its name or declared type.
+  const checked = await checkUpload(file);
+  if (!checked.ok) return { error: checked.error };
 
   const db = createAdminClient();
-  const path = `${userId}/${Date.now()}-${sanitize(file.name)}`;
+  const path = `${userId}/${Date.now()}-${checked.storageName}`;
 
   const { error: uploadError } = await db.storage
     .from("dispute-letters")
-    .upload(path, file, { contentType: file.type, upsert: false });
+    .upload(path, checked.bytes, { contentType: checked.kind.mime, upsert: false });
   if (uploadError) return { error: `Upload failed: ${uploadError.message}` };
 
   const { error: insertError } = await db.from("dispute_letters").insert({
