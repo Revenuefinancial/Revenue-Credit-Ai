@@ -7,6 +7,10 @@
 
 import { BRAND, BOOKING_URL } from "@/lib/config";
 import { baseUrl } from "@/lib/url";
+import { escapeHtml, maskEmail, maskPhone, redact, safeError } from "@/lib/log-safe";
+
+// Escape client-entered text (names, emails) before it goes into email HTML.
+const esc = (v: string | null | undefined) => (v ? escapeHtml(v) : "");
 
 interface EmailArgs {
   to: string;
@@ -18,7 +22,7 @@ export async function sendEmail({ to, subject, html }: EmailArgs): Promise<void>
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM ?? `${BRAND.name} <noreply@example.com>`;
   if (!apiKey) {
-    console.info(`[notify] email skipped (no RESEND_API_KEY): "${subject}" -> ${to}`);
+    console.info(`[notify] email skipped (no RESEND_API_KEY): "${redact(subject)}" -> ${maskEmail(to)}`);
     return;
   }
   try {
@@ -31,10 +35,10 @@ export async function sendEmail({ to, subject, html }: EmailArgs): Promise<void>
       body: JSON.stringify({ from, to, subject, html }),
     });
     if (!res.ok) {
-      console.error(`[notify] resend failed (${res.status}): ${await res.text()}`);
+      console.error(`[notify] resend failed (${res.status}): ${redact(await res.text())}`);
     }
   } catch (err) {
-    console.error("[notify] resend error", err);
+    console.error("[notify] resend error", safeError(err));
   }
 }
 
@@ -48,7 +52,7 @@ export async function sendSMS({ to, body }: SMSArgs): Promise<void> {
   const token = process.env.TWILIO_AUTH_TOKEN;
   const from = process.env.TWILIO_FROM;
   if (!sid || !token || !from) {
-    console.info(`[notify] sms skipped (no Twilio creds) -> ${to}`);
+    console.info(`[notify] sms skipped (no Twilio creds) -> ${maskPhone(to)}`);
     return;
   }
   try {
@@ -64,10 +68,10 @@ export async function sendSMS({ to, body }: SMSArgs): Promise<void> {
       },
     );
     if (!res.ok) {
-      console.error(`[notify] twilio failed (${res.status}): ${await res.text()}`);
+      console.error(`[notify] twilio failed (${res.status}): ${redact(await res.text())}`);
     }
   } catch (err) {
-    console.error("[notify] twilio error", err);
+    console.error("[notify] twilio error", safeError(err));
   }
 }
 
@@ -104,7 +108,7 @@ function shell(title: string, body: string): string {
 // silence. If a booking link is configured, we invite them to book onboarding.
 export async function notifyWelcome(to: string | null, fullName?: string | null) {
   if (!to) return;
-  const first = fullName?.trim()?.split(" ")[0];
+  const first = esc(fullName?.trim()?.split(" ")[0]);
   const bookingCta = BOOKING_URL
     ? `<p style="margin:16px 0 0;"><a href="${BOOKING_URL}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:10px;">Book your free onboarding call →</a></p>`
     : "";
@@ -130,7 +134,7 @@ export async function notifyWelcome(to: string | null, fullName?: string | null)
 async function notifyAdmin(subject: string, bodyHtml: string) {
   const to = process.env.ADMIN_NOTIFY_EMAIL;
   if (!to) {
-    console.info(`[notify] admin alert skipped (no ADMIN_NOTIFY_EMAIL): "${subject}"`);
+    console.info(`[notify] admin alert skipped (no ADMIN_NOTIFY_EMAIL): "${redact(subject)}"`);
     return;
   }
   await sendEmail({ to, subject: `[${BRAND.name}] ${subject}`, html: shell(subject, bodyHtml) });
@@ -139,28 +143,28 @@ async function notifyAdmin(subject: string, bodyHtml: string) {
 export async function notifyAdminNewSignup(email: string | null, fullName: string | null) {
   await notifyAdmin(
     "New client signed up",
-    `<strong>${fullName ?? "A new client"}</strong> (${email ?? "no email"}) just created an account. They'll appear in your <a href="${appUrl()}/admin">admin panel</a> once they sign the agreement or take an action.`,
+    `<strong>${esc(fullName) || "A new client"}</strong> (${esc(email) || "no email"}) just created an account. They'll appear in your <a href="${appUrl()}/admin">admin panel</a> once they sign the agreement or take an action.`,
   );
 }
 
 export async function notifyAdminPayment(email: string | null, planName: string) {
   await notifyAdmin(
     "Payment received",
-    `${email ?? "A client"} just paid for <strong>${planName}</strong>. Open the <a href="${appUrl()}/admin">admin panel</a> to manage their file.`,
+    `${esc(email) || "A client"} just paid for <strong>${esc(planName)}</strong>. Open the <a href="${appUrl()}/admin">admin panel</a> to manage their file.`,
   );
 }
 
 export async function notifyAdminReportUploaded(email: string | null) {
   await notifyAdmin(
     "Credit report uploaded",
-    `${email ?? "A client"} uploaded a credit report and is ready for dispute letters. Review it in the <a href="${appUrl()}/admin">admin panel</a>.`,
+    `${esc(email) || "A client"} uploaded a credit report and is ready for dispute letters. Review it in the <a href="${appUrl()}/admin">admin panel</a>.`,
   );
 }
 
 export async function notifyAdminAgreementSigned(email: string | null, fullName: string | null) {
   await notifyAdmin(
     "Service agreement signed",
-    `<strong>${fullName ?? "A client"}</strong> (${email ?? "no email"}) signed the service agreement. Note the 3-business-day cancel window before billing or starting paid work.`,
+    `<strong>${esc(fullName) || "A client"}</strong> (${esc(email) || "no email"}) signed the service agreement. Note the 3-business-day cancel window before billing or starting paid work.`,
   );
 }
 
@@ -170,7 +174,7 @@ export async function notifyAdminVerificationUploaded(
 ) {
   await notifyAdmin(
     "Verification document uploaded",
-    `${email ?? "A client"} uploaded a <strong>${categoryLabel}</strong> for identity verification. Review and approve it in the <a href="${appUrl()}/admin">admin panel</a>.`,
+    `${esc(email) || "A client"} uploaded a <strong>${esc(categoryLabel)}</strong> for identity verification. Review and approve it in the <a href="${appUrl()}/admin">admin panel</a>.`,
   );
 }
 

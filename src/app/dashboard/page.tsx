@@ -35,6 +35,7 @@ import { DisputeJourney } from "./dispute-journey";
 import { ScoreChart } from "./score-chart";
 import { ScoreForm } from "./score-form";
 import { CancelAgreementButton } from "@/app/agreement/cancel-button";
+import { safeError } from "@/lib/log-safe";
 
 export default async function DashboardPage() {
   const user = await getSessionUser();
@@ -117,7 +118,7 @@ export default async function DashboardPage() {
       periodEnd = currentPeriodEnd(sub);
       cancelAtPeriodEnd = sub.cancel_at_period_end || Boolean(sub.cancel_at);
     } catch (err) {
-      console.error("[dashboard] could not load subscription", err);
+      console.error("[dashboard] could not load subscription", safeError(err));
     }
   }
   const fmtDeadline = (iso: string | null) =>

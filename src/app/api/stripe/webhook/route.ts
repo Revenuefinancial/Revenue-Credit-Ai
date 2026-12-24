@@ -9,6 +9,7 @@ import {
   subscriptionIdFromInvoice,
 } from "@/lib/billing";
 import type { Order } from "@/lib/types";
+import { safeError } from "@/lib/log-safe";
 
 export const runtime = "nodejs";
 
@@ -155,7 +156,7 @@ async function onInvoicePaid(stripe: Stripe, invoice: Stripe.Invoice) {
         cancel_at_period_end: true,
       });
     } catch (err) {
-      console.error("[webhook] could not schedule end of billing", subscriptionId, err);
+      console.error("[webhook] could not schedule end of billing", subscriptionId, safeError(err));
     }
   }
 

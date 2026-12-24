@@ -11,6 +11,7 @@ import {
 import { categoryTitle } from "@/lib/verification";
 import type { VerificationCategory } from "@/lib/types";
 import { checkUpload } from "@/lib/upload-check";
+import { safeError } from "@/lib/log-safe";
 
 export interface UploadState {
   error?: string;
@@ -39,7 +40,8 @@ export async function uploadReport(
     .from(CREDIT_BUCKET)
     .upload(path, checked.bytes, { contentType: checked.kind.mime, upsert: false });
   if (uploadError) {
-    return { error: `Upload failed: ${uploadError.message}` };
+    console.error("[upload] storage upload failed", safeError(uploadError));
+    return { error: "Upload failed. Please try again." };
   }
 
   const { error: insertError } = await supabase.from("credit_reports").insert({
@@ -49,7 +51,8 @@ export async function uploadReport(
     file_size: checked.size,
   });
   if (insertError) {
-    return { error: `Could not save record: ${insertError.message}` };
+    console.error("[upload] could not save record", safeError(insertError));
+    return { error: "We couldn't save your upload. Please try again." };
   }
 
   const profile = await getProfile();
@@ -96,7 +99,8 @@ export async function uploadVerificationDocument(
     .from(VERIFICATION_BUCKET)
     .upload(path, checked.bytes, { contentType: checked.kind.mime, upsert: false });
   if (uploadError) {
-    return { error: `Upload failed: ${uploadError.message}` };
+    console.error("[upload] storage upload failed", safeError(uploadError));
+    return { error: "Upload failed. Please try again." };
   }
 
   const { error: insertError } = await supabase
@@ -110,7 +114,8 @@ export async function uploadVerificationDocument(
       file_size: checked.size,
     });
   if (insertError) {
-    return { error: `Could not save record: ${insertError.message}` };
+    console.error("[upload] could not save record", safeError(insertError));
+    return { error: "We couldn't save your upload. Please try again." };
   }
 
   const profile = await getProfile();
@@ -144,7 +149,10 @@ export async function saveMailingAddress(
     .from("profiles")
     .update({ mailing_address: address })
     .eq("id", user.id);
-  if (error) return { error: `Could not save: ${error.message}` };
+  if (error) {
+    console.error("[dashboard] save failed", safeError(error));
+    return { error: "We couldn't save that. Please try again." };
+  }
 
   revalidatePath("/dashboard");
   return { message: "Mailing address saved." };
@@ -179,7 +187,10 @@ export async function logScore(
     score,
     source: "smartcredit",
   });
-  if (error) return { error: `Could not save: ${error.message}` };
+  if (error) {
+    console.error("[dashboard] save failed", safeError(error));
+    return { error: "We couldn't save that. Please try again." };
+  }
 
   revalidatePath("/dashboard");
   return { message: "Score logged." };

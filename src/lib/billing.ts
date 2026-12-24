@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import type { Order } from "@/lib/types";
+import { safeError } from "@/lib/log-safe";
 
 // Billing helpers shared by checkout, the Stripe webhook, the cancel flows and
 // the dashboards. Done-For-You is a $99/month Stripe subscription (Dec 2026);
@@ -70,7 +71,7 @@ export async function paymentIntentForInvoice(
       if (pi) return typeof pi === "string" ? pi : pi.id;
     }
   } catch (err) {
-    console.error("[billing] could not look up invoice payment", invoiceId, err);
+    console.error("[billing] could not look up invoice payment", invoiceId, safeError(err));
   }
   return null;
 }

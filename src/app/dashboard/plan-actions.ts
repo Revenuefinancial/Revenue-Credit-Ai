@@ -7,6 +7,7 @@ import { getStripe } from "@/lib/stripe";
 import { hasLiveSubscription, paymentsMade } from "@/lib/billing";
 import { PLANS } from "@/lib/config";
 import type { Order } from "@/lib/types";
+import { safeError } from "@/lib/log-safe";
 
 export interface PlanActionState {
   error?: string;
@@ -54,7 +55,7 @@ async function setCancelAtPeriodEnd(cancel: boolean): Promise<PlanActionState> {
       cancel_at_period_end: cancel,
     });
   } catch (err) {
-    console.error("[plan] could not update subscription", err);
+    console.error("[plan] could not update subscription", safeError(err));
     return {
       error: "Something went wrong. Please try again or contact support.",
     };
