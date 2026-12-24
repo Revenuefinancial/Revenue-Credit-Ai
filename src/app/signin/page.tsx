@@ -7,10 +7,10 @@ import { redirect } from "next/navigation";
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; reason?: string }>;
 }) {
   if (await getSessionUser()) redirect("/dashboard");
-  const { next = "/dashboard" } = await searchParams;
+  const { next = "/dashboard", reason } = await searchParams;
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-bg px-4 py-12">
@@ -26,6 +26,15 @@ export default async function SignInPage({
           <p className="mb-6 text-sm text-muted">
             Sign in to track your credit repair progress.
           </p>
+          {reason === "idle" && (
+            <p
+              role="status"
+              className="mb-4 rounded-rc border border-line bg-bg px-4 py-3 text-sm text-muted"
+            >
+              You were signed out after 30 minutes of inactivity. Sign in again
+              to continue.
+            </p>
+          )}
           <AuthForm mode="signin" next={next} />
         </div>
       </div>
