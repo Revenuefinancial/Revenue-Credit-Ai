@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { reviewVerificationDocument } from "./actions";
-import { AdminDownloadButton } from "./admin-download-button";
+import { SecureDocLink } from "@/app/secure-doc-link";
 import {
   VERIFICATION_CATEGORIES,
   verificationSummary,
@@ -147,11 +147,7 @@ function DocRow({
           >
             {STATUS_BADGE[doc.status].label}
           </span>
-          <AdminDownloadButton
-            bucket="verification-documents"
-            path={doc.file_path}
-            label="View"
-          />
+          <SecureDocLink id={doc.id} />
         </span>
       </div>
 

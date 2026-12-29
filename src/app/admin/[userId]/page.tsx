@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { PLANS, intervalLabel } from "@/lib/config";
+import { planSummary, currentPeriodEnd } from "@/lib/billing";
+import { getStripe, stripeConfigured } from "@/lib/stripe";
+import { safeError } from "@/lib/log-safe";
 import type {
   Order,
   Profile,
@@ -13,6 +15,7 @@ import type {
   Agreement,
   ScoreEntry,
   VerificationDocument,
+  DocumentAccess,
 } from "@/lib/types";
 import { isWin } from "@/lib/dispute";
 import {
@@ -28,6 +31,7 @@ import { ClientAddressForm } from "../client-address-form";
 import { DisputeItemsPanel } from "../dispute-items-panel";
 import { ScoreHistoryPanel } from "../score-history-panel";
 import { VerificationReviewPanel } from "../verification-panel";
+import { BillingPanel } from "../billing-panel";
 
 // AI generation can take up to a minute on large reports.
 export const maxDuration = 60;
@@ -58,6 +62,7 @@ export default async function AdminClientPage({
     { data: agreements },
     { data: scores },
     { data: verifications },
+    { data: accessLog },
   ] = await Promise.all([
     db
       .from("orders")
@@ -99,6 +104,12 @@ export default async function AdminClientPage({
       .select("*")
       .eq("user_id", userId)
       .order("uploaded_at", { ascending: false }),
+    db
+      .from("document_access_log")
+      .select("*")
+      .eq("owner_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(25),
   ]);
 
   const allOrders = (orders as Order[] | null) ?? [];
@@ -119,6 +130,34 @@ export default async function AdminClientPage({
   const serviceStart = activeOrders.map((o) => o.created_at).sort()[0] ?? null;
   const refund = refundWindow(serviceStart);
   const wins = allItems.filter((i) => isWin(i.status)).length;
+
+  // Names for the identity-document access log.
+  const actorIds = [
+    ...new Set(((accessLog as DocumentAccess[] | null) ?? []).map((e) => e.actor_id).filter((x): x is string => !!x)),
+  ];
+  const actorNames: Record<string, string> = {};
+  if (actorIds.length) {
+    const { data: actors } = await db.from("profiles").select("id, full_name, email").in("id", actorIds);
+    for (const a of (actors as { id: string; full_name: string | null; email: string | null }[] | null) ?? []) {
+      actorNames[a.id] = a.full_name ?? a.email ?? "Admin";
+    }
+  }
+
+  // Billing summary + next Stripe charge date for a card-paying client.
+  const billing = planSummary(allOrders);
+  let nextChargeAt: string | null = null;
+  if (
+    billing.plan?.stripe_subscription_id &&
+    billing.state === "active" &&
+    stripeConfigured()
+  ) {
+    try {
+      const sub = await getStripe().subscriptions.retrieve(billing.plan.stripe_subscription_id);
+      nextChargeAt = sub.cancel_at_period_end ? null : currentPeriodEnd(sub);
+    } catch (err) {
+      console.error("[admin] could not load subscription", safeError(err));
+    }
+  }
   const fmtDate = (iso: string | null) =>
     iso ? new Date(iso).toLocaleDateString() : "—";
 
@@ -221,57 +260,35 @@ export default async function AdminClientPage({
           </dl>
         </Section>
 
-        {/* Payments / orders */}
-        <Section title="Payments & service selection">
-          {allOrders.length ? (
-            <ul className="divide-y divide-line">
-              {allOrders.map((o) => (
-                <li
-                  key={o.id}
-                  className="flex items-center justify-between py-3 text-sm"
-                >
-                  <span className="text-ink-2">
-                    <span className="font-semibold">{PLANS[o.plan_id].name}</span>{" "}
-                    · {intervalLabel(o.interval)} ·{" "}
-                    {new Date(o.created_at).toLocaleDateString()}
-                  </span>
-                  <span className="flex items-center gap-3">
-                    <span className="text-ink-2">
-                      ${((o.amount_cents ?? 0) / 100).toLocaleString()}
-                    </span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        o.status === "active" || o.status === "completed"
-                          ? "bg-[var(--rc-green)]/10 text-[var(--rc-green)]"
-                          : o.status === "pending"
-                            ? "bg-[var(--rc-amber)]/10 text-[var(--rc-amber)]"
-                            : "bg-line-soft text-muted"
-                      }`}
-                    >
-                      {o.status === "completed" ? "paid" : o.status}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">No orders yet.</p>
-          )}
+        {/* Billing: plan status, payments, balance, manual payments */}
+        <Section title="Billing & payments">
+          <BillingPanel
+            userId={prof.id}
+            summary={billing}
+            orders={allOrders}
+            nextChargeAt={nextChargeAt}
+            hasStripe={allOrders.some((o) => o.stripe_checkout_session_id || o.stripe_subscription_id)}
+          />
         </Section>
 
         {/* Uploaded credit reports */}
-        <Section title="Uploaded credit reports">
+        <Section title="Credit report history">
           {allReports.length ? (
             <ul className="divide-y divide-line">
-              {allReports.map((r) => (
+              {allReports.map((r, i) => (
                 <li
                   key={r.id}
-                  className="flex items-center justify-between py-3 text-sm"
+                  className="flex items-center justify-between gap-3 py-3 text-sm"
                 >
-                  <span className="truncate text-ink-2">
-                    {r.file_name}
+                  <span className="min-w-0 truncate text-ink-2">
+                    <span className="font-semibold text-ink">Report {allReports.length - i}</span>
+                    {i === 0 && (
+                      <span className="ml-2 rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand">
+                        Latest
+                      </span>
+                    )}
                     <span className="ml-2 text-muted">
-                      {new Date(r.uploaded_at).toLocaleDateString()}
+                      Uploaded {new Date(r.uploaded_at).toLocaleDateString("en-US", { dateStyle: "medium" })} · {r.file_name}
                     </span>
                   </span>
                   <AdminDownloadButton
@@ -289,6 +306,12 @@ export default async function AdminClientPage({
         {/* Identity verification documents — manual approve / reject */}
         <Section title="Identity verification">
           <VerificationReviewPanel docs={allVerifications} />
+          <AccessLog
+            entries={(accessLog as DocumentAccess[] | null) ?? []}
+            docs={allVerifications}
+            names={actorNames}
+            ownerName={prof.full_name ?? prof.email ?? "Client"}
+          />
         </Section>
 
         {/* Client mailing address (printed on generated letters) */}
@@ -378,5 +401,46 @@ function Section({
       <h2 className="mb-4 text-lg font-bold text-ink">{title}</h2>
       {children}
     </section>
+  );
+}
+
+function AccessLog({
+  entries,
+  docs,
+  names,
+  ownerName,
+}: {
+  entries: DocumentAccess[];
+  docs: VerificationDocument[];
+  names: Record<string, string>;
+  ownerName: string;
+}) {
+  const docName = (id: string) => {
+    const d = docs.find((x) => x.id === id);
+    return d ? d.doc_type ?? d.file_name : "Document";
+  };
+  return (
+    <details className="mt-4 rounded-xl border border-line bg-bg p-3">
+      <summary className="cursor-pointer text-sm font-semibold text-ink">
+        Access log · who viewed these documents
+      </summary>
+      {entries.length ? (
+        <ul className="mt-2 divide-y divide-line text-xs">
+          {entries.map((e) => (
+            <li key={e.id} className="flex justify-between gap-3 py-1.5">
+              <span className="text-ink-2">
+                {e.actor_role === "client" ? `${ownerName} (client)` : (e.actor_id && names[e.actor_id]) || "Admin"}{" "}
+                {e.action === "download" ? "downloaded" : "viewed"} {docName(e.document_id)}
+              </span>
+              <span className="flex-none text-muted">
+                {new Date(e.created_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-xs text-muted">No one has opened these documents yet.</p>
+      )}
+    </details>
   );
 }

@@ -8,7 +8,7 @@ import { getStripe } from "@/lib/stripe";
 import type { Agreement, Order } from "@/lib/types";
 import { paymentIntentForInvoice } from "@/lib/billing";
 import { requireUser } from "@/lib/auth";
-import { notifyAdminAgreementSigned } from "@/lib/notifications";
+import { notifyAdminAgreementSigned, notifyAdminRefundNeeded } from "@/lib/notifications";
 import {
   AGREEMENT_VERSION,
   REQUIRED_KINDS,
@@ -119,6 +119,9 @@ export async function cancelAgreement(): Promise<AgreementState> {
   }
 
   const refund = await refundPaidOrders(user.id, status.acceptedAt);
+  if (refund.failed > 0) {
+    await notifyAdminRefundNeeded(user.email ?? null, refund.failed);
+  }
 
   revalidatePath("/agreement");
   revalidatePath("/dashboard");
@@ -163,6 +166,11 @@ async function refundPaidOrders(
   const subscriptions = new Set<string>();
   for (const order of paid) {
     if (order.stripe_subscription_id) subscriptions.add(order.stripe_subscription_id);
+    // Payments recorded by hand (Cash App, Zelle…) are refunded by the team.
+    if (order.payment_method && order.payment_method !== "stripe") {
+      failed += 1;
+      continue;
+    }
 
     let paymentIntentId = order.stripe_payment_intent_id;
     // A subscription's first payment can arrive without its payment intent

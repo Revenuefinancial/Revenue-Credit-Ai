@@ -11,6 +11,7 @@ import {
 import { categoryTitle } from "@/lib/verification";
 import type { VerificationCategory } from "@/lib/types";
 import { checkUpload } from "@/lib/upload-check";
+import { docEncryptionConfigured, encryptDocument } from "@/lib/doc-crypto";
 import { safeError } from "@/lib/log-safe";
 
 export interface UploadState {
@@ -92,12 +93,19 @@ export async function uploadVerificationDocument(
   if (!checked.ok) return { error: checked.error };
   const fileName = (file as File).name;
 
+  // Identity documents are encrypted before they're stored.
+  if (!docEncryptionConfigured()) {
+    console.error("[upload] DOC_ENCRYPTION_KEY missing — identity upload refused");
+    return { error: "Secure uploads are temporarily unavailable. Please try again later." };
+  }
+  const encrypted = encryptDocument(checked.bytes);
+
   const supabase = await createClient();
   const path = `${user.id}/${category}/${Date.now()}-${checked.storageName}`;
 
   const { error: uploadError } = await supabase.storage
     .from(VERIFICATION_BUCKET)
-    .upload(path, checked.bytes, { contentType: checked.kind.mime, upsert: false });
+    .upload(path, encrypted, { contentType: checked.kind.mime, upsert: false });
   if (uploadError) {
     console.error("[upload] storage upload failed", safeError(uploadError));
     return { error: "Upload failed. Please try again." };
@@ -112,6 +120,8 @@ export async function uploadVerificationDocument(
       file_path: path,
       file_name: fileName,
       file_size: checked.size,
+      encrypted: true,
+      mime_type: checked.kind.mime,
     });
   if (insertError) {
     console.error("[upload] could not save record", safeError(insertError));
@@ -203,6 +213,10 @@ export async function getDownloadUrl(
   path: string,
 ): Promise<{ url?: string; error?: string }> {
   const user = await requireUser();
+  // Identity documents are encrypted; they open only through the secure route.
+  if (bucket === "verification-documents") {
+    return { error: "Open identity documents with the View button." };
+  }
   if (!path.startsWith(`${user.id}/`)) {
     return { error: "Not authorized for this file." };
   }

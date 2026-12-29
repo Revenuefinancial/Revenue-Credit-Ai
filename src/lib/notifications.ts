@@ -154,6 +154,27 @@ export async function notifyAdminPayment(email: string | null, planName: string)
   );
 }
 
+export async function notifyAdminPaymentFailed(email: string | null, planName: string) {
+  await notifyAdmin(
+    "Payment failed",
+    `A monthly payment from ${esc(email) || "a client"} for <strong>${esc(planName)}</strong> failed. Stripe will retry automatically, and the client was asked to update their card. The client is marked past due in the <a href="${appUrl()}/admin">admin panel</a>.`,
+  );
+}
+
+export async function notifyAdminDuplicateCharge(email: string | null) {
+  await notifyAdmin(
+    "Duplicate plan refunded",
+    `${esc(email) || "A client"} completed a second checkout while already on a monthly plan. The second subscription was canceled and its charge refunded automatically. No action is needed, but you may want to confirm with the client.`,
+  );
+}
+
+export async function notifyAdminRefundNeeded(email: string | null, count: number) {
+  await notifyAdmin(
+    "Refund needs attention",
+    `${esc(email) || "A client"} canceled within the 3-business-day window, but ${count} payment${count === 1 ? "" : "s"} couldn't be refunded automatically (for example, a payment recorded by hand). Please refund ${count === 1 ? "it" : "them"} directly and update the client's billing in the <a href="${appUrl()}/admin">admin panel</a>.`,
+  );
+}
+
 export async function notifyAdminReportUploaded(email: string | null) {
   await notifyAdmin(
     "Credit report uploaded",
@@ -190,14 +211,74 @@ export async function notifyReportReceived(to: string | null) {
   });
 }
 
-export async function notifyPaymentSuccess(to: string | null, planName: string) {
+export interface PaymentProgress {
+  /** Which payment this was (1-based). */
+  number: number;
+  /** Total payments in the plan (e.g. 6). */
+  total: number | null;
+  amountCents: number;
+}
+
+function progressText(p?: PaymentProgress): string {
+  if (!p) return "";
+  const amount = `$${(p.amountCents / 100).toFixed(2)}`;
+  return p.total ? `payment ${p.number} of ${p.total} (${amount})` : `your ${amount} payment`;
+}
+
+export async function notifyPaymentSuccess(
+  to: string | null,
+  planName: string,
+  progress?: PaymentProgress,
+) {
+  if (!to) return;
+  const first = !progress || progress.number <= 1;
+  const done = progress?.total ? progress.number >= progress.total : false;
+  await sendEmail({
+    to,
+    subject: progress?.total
+      ? `Payment ${progress.number} of ${progress.total} received — ${planName}`
+      : `Payment confirmed — ${planName}`,
+    html: shell(
+      "Payment confirmed",
+      first
+        ? `We received ${progressText(progress) || "your payment"}. Your ${esc(planName)} plan is active. Next step: upload your credit report (if you haven't yet) from your <a href="${appUrl()}/dashboard">dashboard</a> so we can get started.`
+        : done
+          ? `We received ${progressText(progress)}. That's your final payment — your plan is paid in full and you won't be charged again. Thank you!`
+          : `We received ${progressText(progress)} for your ${esc(planName)} plan. You can see your payment history anytime on your <a href="${appUrl()}/dashboard">dashboard</a>.`,
+    ),
+  });
+}
+
+// Sent a few days before each monthly charge (Stripe's invoice.upcoming).
+export async function notifyPaymentReminder(
+  to: string | null,
+  planName: string,
+  progress: PaymentProgress,
+  chargeDate: string | null,
+) {
+  if (!to) return;
+  const when = chargeDate
+    ? new Date(chargeDate).toLocaleDateString("en-US", { dateStyle: "long" })
+    : "in a few days";
+  await sendEmail({
+    to,
+    subject: `Upcoming payment — ${planName}`,
+    html: shell(
+      "Your next payment is coming up",
+      `This is a reminder that ${progressText(progress)} for your ${esc(planName)} plan will be charged to your card on file on <strong>${when}</strong>. To update your card, open your <a href="${appUrl()}/dashboard">dashboard</a> and choose <strong>Update payment method</strong>.`,
+    ),
+  });
+}
+
+// Sent when a monthly charge fails. Stripe retries automatically.
+export async function notifyPaymentFailed(to: string | null, planName: string) {
   if (!to) return;
   await sendEmail({
     to,
-    subject: `Payment confirmed — ${planName}`,
+    subject: `Action needed: your payment didn't go through`,
     html: shell(
-      "Payment confirmed",
-      `Your ${planName} plan is active. Next step: upload your credit report (if you haven't yet) from your <a href="${appUrl()}/dashboard">dashboard</a> so we can get started.`,
+      "Your payment didn't go through",
+      `We couldn't charge your card for your ${esc(planName)} plan. We'll try again over the next few days. To avoid any interruption, please update your card: open your <a href="${appUrl()}/dashboard">dashboard</a> and choose <strong>Update payment method</strong>.`,
     ),
   });
 }
