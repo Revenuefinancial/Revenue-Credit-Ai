@@ -5,7 +5,7 @@ import {
   uploadVerificationDocument,
   type UploadState,
 } from "./actions";
-import { DownloadButton } from "./download-button";
+import { SecureDocLink } from "@/app/secure-doc-link";
 import {
   VERIFICATION_CATEGORIES,
   REQUIRED_CATEGORIES,
@@ -145,11 +145,7 @@ function CategoryCard({
                 >
                   {STATUS_BADGE[d.status].label}
                 </span>
-                <DownloadButton
-                  bucket="verification-documents"
-                  path={d.file_path}
-                  label="View"
-                />
+                <SecureDocLink id={d.id} />
               </span>
             </li>
           ))}

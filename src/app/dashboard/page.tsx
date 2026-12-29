@@ -26,8 +26,10 @@ import {
   hasLiveSubscription,
   isPlanLive,
   currentPeriodEnd,
-  paymentsMade,
+  planSummary,
 } from "@/lib/billing";
+import { UpdateCardButton } from "./update-card-button";
+import { PaymentHistory } from "./payment-history";
 import { getStripe, stripeConfigured } from "@/lib/stripe";
 import { DownloadButton } from "./download-button";
 import { AddressForm } from "./address-form";
@@ -35,6 +37,7 @@ import { DisputeJourney } from "./dispute-journey";
 import { ScoreChart } from "./score-chart";
 import { ScoreForm } from "./score-form";
 import { CancelAgreementButton } from "@/app/agreement/cancel-button";
+import { safeError } from "@/lib/log-safe";
 
 export default async function DashboardPage() {
   const user = await getSessionUser();
@@ -107,6 +110,7 @@ export default async function DashboardPage() {
   const activeOrder = myOrders.find(isPlanLive);
   // Monthly subscription status comes from Stripe (renewal date, pending cancel).
   const subscriptionOrder = myOrders.find(hasLiveSubscription);
+  const billing = planSummary(myOrders);
   let periodEnd: string | null = null;
   let cancelAtPeriodEnd = false;
   if (subscriptionOrder?.stripe_subscription_id && stripeConfigured()) {
@@ -117,7 +121,7 @@ export default async function DashboardPage() {
       periodEnd = currentPeriodEnd(sub);
       cancelAtPeriodEnd = sub.cancel_at_period_end || Boolean(sub.cancel_at);
     } catch (err) {
-      console.error("[dashboard] could not load subscription", err);
+      console.error("[dashboard] could not load subscription", safeError(err));
     }
   }
   const fmtDeadline = (iso: string | null) =>
@@ -229,21 +233,36 @@ export default async function DashboardPage() {
             </Section>
           ))}
 
-        {/* Monthly plan: status + cancel anytime */}
+        {/* Monthly plan: status, payment history, card, cancel anytime */}
         {subscriptionOrder ? (
           <Section title="Your plan" tourId="next-round">
+            {billing.state === "past_due" && (
+              <div className="mb-4 rounded-xl border border-[var(--rc-red)]/30 bg-[var(--rc-red)]/5 p-4">
+                <p className="text-sm font-semibold text-ink">Your last payment didn&apos;t go through.</p>
+                <p className="mt-1 text-sm text-ink-2">
+                  We&apos;ll try your card again over the next few days. Please update your card to
+                  keep your plan active.
+                </p>
+                <div className="mt-3">
+                  <UpdateCardButton primary />
+                </div>
+              </div>
+            )}
             <ManagePlan
               price={formatPrice(PLANS.dfy).amount}
-              paymentNumber={
-                subscriptionOrder.stripe_subscription_id
-                  ? paymentsMade(myOrders, subscriptionOrder.stripe_subscription_id)
-                  : 1
-              }
+              paymentNumber={billing.paymentsMade || 1}
               totalPayments={PLANS[subscriptionOrder.plan_id].installments ?? null}
               periodEnd={periodEnd}
               cancelAtPeriodEnd={cancelAtPeriodEnd}
               inCancelWindow={agreement.cancelable}
+              manual={billing.manual}
             />
+            {!billing.manual && billing.state === "active" && (
+              <div className="mt-3">
+                <UpdateCardButton />
+              </div>
+            )}
+            <PaymentHistory summary={billing} />
           </Section>
         ) : (
           // Older one-time purchase → offer the monthly plan for the next round.
@@ -267,6 +286,20 @@ export default async function DashboardPage() {
               )}
             </Section>
           )
+        )}
+
+        {/* Finished or ended plan: keep the payment record visible */}
+        {!subscriptionOrder && billing.payments.length > 0 && (
+          <Section title="Your payments" tourId="payments">
+            <p className="text-sm text-ink-2">
+              {billing.state === "paid_in_full"
+                ? "Your plan is paid in full. Thank you!"
+                : billing.state === "refunded"
+                  ? "Your payments were refunded."
+                  : "Your monthly plan has ended."}
+            </p>
+            <PaymentHistory summary={billing} />
+          </Section>
         )}
 
         {/* Score progress — chart + self-report */}
@@ -295,22 +328,13 @@ export default async function DashboardPage() {
         <Section title="Step 2 — Upload your credit report" tourId="step2">
           <UploadForm />
           {reports && reports.length > 0 && (
-            <ul className="mt-5 divide-y divide-line border-t border-line">
-              {(reports as CreditReport[]).map((r) => (
-                <li
-                  key={r.id}
-                  className="flex items-center justify-between py-3 text-sm"
-                >
-                  <span className="truncate text-ink-2">
-                    {r.file_name}
-                    <span className="ml-2 text-muted">
-                      {new Date(r.uploaded_at).toLocaleDateString()}
-                    </span>
-                  </span>
-                  <DownloadButton bucket="credit-reports" path={r.file_path} />
-                </li>
-              ))}
-            </ul>
+            <div className="mt-5 border-t border-line pt-4">
+              <h3 className="text-sm font-semibold text-ink">Your report history</h3>
+              <p className="mt-0.5 text-xs text-muted">
+                Every report you upload is kept, so you and our team can compare them over time.
+              </p>
+              <ReportHistory reports={reports as CreditReport[]} />
+            </div>
           )}
         </Section>
 
@@ -455,5 +479,30 @@ function Section({
       <h2 className="mb-4 text-lg font-bold text-ink">{title}</h2>
       {children}
     </section>
+  );
+}
+
+function ReportHistory({ reports }: { reports: CreditReport[] }) {
+  return (
+    <ul className="mt-2 divide-y divide-line">
+      {reports.map((r, i) => (
+        <li key={r.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+          <span className="min-w-0 truncate text-ink-2">
+            <span className="font-semibold text-ink">
+              Report {reports.length - i}
+            </span>
+            {i === 0 && (
+              <span className="ml-2 rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand">
+                Latest
+              </span>
+            )}
+            <span className="ml-2 text-muted">
+              {new Date(r.uploaded_at).toLocaleDateString("en-US", { dateStyle: "medium" })} · {r.file_name}
+            </span>
+          </span>
+          <DownloadButton bucket="credit-reports" path={r.file_path} label="View" />
+        </li>
+      ))}
+    </ul>
   );
 }

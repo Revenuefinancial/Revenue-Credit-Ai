@@ -58,7 +58,8 @@ export async function POST(req: NextRequest) {
     .from("orders")
     .select("*")
     .eq("user_id", user.id);
-  if (((existing as Order[] | null) ?? []).some(hasLiveSubscription)) {
+  const myOrders = (existing as Order[] | null) ?? [];
+  if (myOrders.some(hasLiveSubscription)) {
     return NextResponse.json(
       { error: "You already have an active plan." },
       { status: 409 },
@@ -67,8 +68,39 @@ export async function POST(req: NextRequest) {
 
   const appUrl = baseUrlFromRequest(req);
   const stripe = getStripe();
+
+  // Duplicate-charge guard: if this client started a checkout in the last 30
+  // minutes, send them back to that same session instead of opening a second
+  // one (a second open tab could otherwise be paid as well).
+  const recentPending = myOrders
+    .filter(
+      (o) =>
+        o.status === "pending" &&
+        o.stripe_checkout_session_id &&
+        Date.now() - new Date(o.created_at).getTime() < 30 * 60 * 1000,
+    )
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  for (const o of recentPending) {
+    try {
+      const prior = await stripe.checkout.sessions.retrieve(o.stripe_checkout_session_id!);
+      if (prior.status === "complete") {
+        return NextResponse.json(
+          { error: "We've already received your payment. Refresh your dashboard in a moment." },
+          { status: 409 },
+        );
+      }
+      if (prior.status === "open" && prior.url) {
+        return NextResponse.json({ url: prior.url });
+      }
+    } catch {
+      // Session not found (e.g. created in another Stripe mode) — ignore it.
+    }
+  }
   const metadata = { user_id: user.id, plan_id: plan.id };
   const recurring = plan.interval === "monthly";
+  // Same client within the same minute (a double click, two tabs at once)
+  // gets the same session back from Stripe instead of a second one.
+  const idempotencyKey = `checkout-${user.id}-${plan.id}-${Math.floor(Date.now() / 60000)}`;
   const session = await stripe.checkout.sessions.create({
     mode: recurring ? "subscription" : "payment",
     customer_email: user.email ?? undefined,
@@ -88,10 +120,12 @@ export async function POST(req: NextRequest) {
     ],
     success_url: `${appUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${appUrl}/checkout/cancel`,
-  });
+  }, { idempotencyKey });
 
   // Record a pending order so abandoned checkouts are also visible to admin.
-  // Service-role client: orders are written server-side only.
+  // Service-role client: orders are written server-side only. If a parallel
+  // request already recorded this same session, the unique index rejects the
+  // second insert, which is fine.
   const admin = createAdminClient();
   await admin.from("orders").insert({
     user_id: user.id,

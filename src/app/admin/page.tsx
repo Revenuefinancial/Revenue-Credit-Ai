@@ -4,7 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { signOut } from "@/app/auth/actions";
 import { TutorialsHub } from "@/app/admin/tutorials-hub";
 import { BRAND, PLANS } from "@/lib/config";
-import { isPlanLive, paymentsMade } from "@/lib/billing";
+import { isPlanLive, planSummary, PLAN_STATE_LABELS } from "@/lib/billing";
+import { EncryptDocsCard } from "./encrypt-docs-card";
 import type {
   Order,
   Profile,
@@ -116,6 +117,11 @@ export default async function AdminPage() {
     return s.state === "in_review";
   });
 
+  // 6) Monthly payments that failed and are being retried by Stripe.
+  const pastDue = manageable.filter(
+    (c) => planSummary(allOrders.filter((o) => o.user_id === c.id)).state === "past_due",
+  );
+
   const rows = manageable
     .map((c) => {
       const co = allOrders.filter((o) => o.user_id === c.id);
@@ -123,6 +129,7 @@ export default async function AdminPage() {
         (o) => o.status === "active" || o.status === "completed",
       );
       const active = co.find(isPlanLive);
+      const billing = planSummary(co);
       const paid = activeOrders.reduce((sum, o) => sum + (o.amount_cents ?? 0), 0);
 
       // Compliance: where this client stands on the signed agreement.
@@ -145,23 +152,25 @@ export default async function AdminPage() {
       return {
         client: c,
         isSelf: c.id === admin.id,
-        plan: active
-          ? `${PLANS[active.plan_id].name}${
-              active.interval === "monthly"
-                ? active.stripe_subscription_id &&
-                  PLANS[active.plan_id].installments
-                  ? ` (${paymentsMade(co, active.stripe_subscription_id)} of ${PLANS[active.plan_id].installments})`
-                  : " (monthly)"
+        plan: billing.plan
+          ? `${PLANS[billing.plan.plan_id].name}${
+              billing.installments
+                ? ` (${billing.paymentsMade} of ${billing.installments})`
                 : ""
-            }`
-          : "—",
-        status: active
-          ? "Active"
-          : activeOrders.length
-            ? "Ended"
-            : co.length
-              ? "Pending"
-              : "No order",
+            }${billing.manual ? " · manual" : ""}`
+          : active
+            ? PLANS[active.plan_id].name
+            : "—",
+        status: billing.plan
+          ? PLAN_STATE_LABELS[billing.state]
+          : active
+            ? "Active"
+            : activeOrders.length
+              ? "Ended"
+              : co.length
+                ? "Pending"
+                : "No order",
+        balance: billing.balanceCents,
         reports: allReports.filter((r) => r.user_id === c.id).length,
         letters: allLetters.filter((l) => l.user_id === c.id).length,
         paid,
@@ -174,6 +183,9 @@ export default async function AdminPage() {
         serviceStart,
       };
     });
+
+  // Identity documents uploaded before app-level encryption was turned on.
+  const unencryptedDocs = allVerifications.filter((v) => v.encrypted === false).length;
 
   const totalRevenue = allOrders
     .filter((o) => o.status === "active" || o.status === "completed")
@@ -207,7 +219,7 @@ export default async function AdminPage() {
 
         <div
           data-tour="worklist"
-          className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5"
+          className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
         >
           <WorkCard
             tone="amber"
@@ -238,6 +250,13 @@ export default async function AdminPage() {
             users={overdueUsers.map((u) => ({ id: u, name: nameOf(u) }))}
           />
           <WorkCard
+            tone="red"
+            count={pastDue.length}
+            title="Payments past due"
+            sub="Card declined, Stripe retrying"
+            users={pastDue.map((c) => ({ id: c.id, name: nameOf(c.id) }))}
+          />
+          <WorkCard
             tone="blue"
             count={awaitingBureau.length}
             title="Awaiting bureau"
@@ -245,6 +264,8 @@ export default async function AdminPage() {
             users={[]}
           />
         </div>
+
+        {unencryptedDocs > 0 && <EncryptDocsCard remaining={unencryptedDocs} />}
 
         <h2 className="mt-10 text-2xl font-bold text-ink">Clients</h2>
 
@@ -327,8 +348,13 @@ export default async function AdminPage() {
                       refund={r.refund}
                     />
                   </td>
-                  <td className="px-5 py-3 text-ink-2">
+                  <td className="whitespace-nowrap px-5 py-3 text-ink-2">
                     ${(r.paid / 100).toLocaleString()}
+                    {r.balance !== null && r.balance > 0 && (
+                      <div className="mt-0.5 text-xs text-muted">
+                        ${(r.balance / 100).toLocaleString()} left
+                      </div>
+                    )}
                   </td>
                   <td className="px-5 py-3 text-right">
                     <Link
@@ -499,9 +525,11 @@ function VerificationBadge({ state }: { state: VerificationState }) {
 
 function StatusBadge({ status }: { status: string }) {
   const cls =
-    status === "Active"
+    status === "Active" || status === "Paid in full"
       ? "bg-[var(--rc-green)]/10 text-[var(--rc-green)]"
-      : status === "Pending"
+      : status === "Past due"
+        ? "bg-[var(--rc-red)]/10 text-[var(--rc-red)]"
+        : status === "Pending" || status === "Ended early"
         ? "bg-[var(--rc-amber)]/10 text-[var(--rc-amber)]"
         : "bg-line-soft text-muted";
   return (

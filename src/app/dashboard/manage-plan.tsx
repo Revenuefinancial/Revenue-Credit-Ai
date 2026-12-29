@@ -13,6 +13,7 @@ export function ManagePlan({
   periodEnd,
   cancelAtPeriodEnd,
   inCancelWindow,
+  manual = false,
 }: {
   price: string;
   paymentNumber: number;
@@ -20,6 +21,8 @@ export function ManagePlan({
   periodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   inCancelWindow: boolean;
+  /** Paid directly to the team (Cash App, Zelle…) instead of by card. */
+  manual?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
@@ -66,6 +69,13 @@ export function ManagePlan({
             </span>
           )}
         </p>
+        {manual ? (
+          <p className="mt-1 text-sm text-ink-2">
+            {finished
+              ? `All ${totalPayments} payments are complete. Thank you!`
+              : `You're paying us directly each month${totalPayments !== null ? ` (${Math.min(paymentNumber, totalPayments)} of ${totalPayments} received so far)` : ""}. Questions about a payment? Just contact us.`}
+          </p>
+        ) : (
         <p className="mt-1 text-sm text-ink-2">
           {finished
             ? `All ${totalPayments} payments are complete — you won't be charged again. Your plan stays active${date ? ` until ${date}` : " through the end of this month"}.`
@@ -73,6 +83,7 @@ export function ManagePlan({
               ? `Canceled — you won't be charged again. Your plan stays active${date ? ` until ${date}` : " until the end of the month you've paid for"}.`
               : `Next payment${date ? ` on ${date}` : " next month"}${totalPayments !== null ? ` (${Math.min(paymentNumber + 1, totalPayments)} of ${totalPayments}); billing stops automatically after payment ${totalPayments}` : ""}. Each month we draft and certified-mail your next round and track the bureaus' 35-day clock for you.`}
         </p>
+        )}
         {inCancelWindow && !cancelAtPeriodEnd && (
           <p className="mt-1 text-sm text-muted">
             You&apos;re still within your 3-business-day window — use
@@ -80,7 +91,7 @@ export function ManagePlan({
           </p>
         )}
       </div>
-      {!finished && (
+      {!finished && !manual && (
         <div className="flex flex-wrap items-center gap-3">
           {cancelAtPeriodEnd ? (
             <button

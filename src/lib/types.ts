@@ -25,9 +25,22 @@ export interface Order {
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
   stripe_payment_intent_id: string | null;
+  /** How the payment was collected; manual methods are recorded by an admin. */
+  payment_method: PaymentMethod;
+  payment_note: string | null;
+  recorded_by: string | null;
+  /** When the money was received. */
+  paid_at: string | null;
+  stripe_invoice_id: string | null;
+  /** Monthly payments point at their plan row; the plan row has none. */
+  parent_order_id: string | null;
+  /** Set on a plan row while Stripe retries a failed charge. */
+  past_due_at: string | null;
   created_at: string;
   updated_at: string;
 }
+
+export type PaymentMethod = "stripe" | "cash_app" | "zelle" | "check" | "cash" | "other";
 
 export interface CreditReport {
   id: string;
@@ -129,6 +142,20 @@ export interface VerificationDocument {
   reviewed_by: string | null;
   reviewed_at: string | null;
   uploaded_at: string;
+  /** Stored encrypted by the app (AES-256-GCM). */
+  encrypted: boolean;
+  /** The file's real type (PDF/PNG/JPEG), checked at upload. */
+  mime_type: string | null;
+}
+
+export interface DocumentAccess {
+  id: string;
+  document_id: string;
+  owner_id: string;
+  actor_id: string | null;
+  actor_role: "client" | "admin";
+  action: "view" | "download";
+  created_at: string;
 }
 
 export type LetterDraftStatus = "draft" | "approved" | "rejected";

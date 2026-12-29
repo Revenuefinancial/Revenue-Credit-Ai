@@ -11,6 +11,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { REQUIRED_CATEGORIES, categoryTitle } from "@/lib/verification";
 import type { Enclosure } from "@/lib/letter-pdf";
 import type { VerificationDocument } from "@/lib/types";
+import { decryptDocument } from "@/lib/doc-crypto";
+import { sniffFileType } from "@/lib/upload-check";
 
 const BUCKET = "verification-documents";
 
@@ -41,12 +43,18 @@ export async function loadApprovedEnclosures(
     const { data: blob, error } = await db.storage.from(BUCKET).download(doc.file_path);
     if (error || !blob) continue;
 
-    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let bytes: Uint8Array;
+    try {
+      bytes = decryptDocument(new Uint8Array(await blob.arrayBuffer()));
+    } catch {
+      continue; // can't be opened (e.g. key missing) — leave it out of the packet
+    }
     const label = doc.doc_type
       ? `${categoryTitle(category)} (${doc.doc_type})`
       : categoryTitle(category);
 
-    enclosures.push({ bytes, contentType: blob.type || null, label });
+    const contentType = sniffFileType(bytes)?.mime ?? doc.mime_type ?? null;
+    enclosures.push({ bytes, contentType, label });
   }
 
   return enclosures;

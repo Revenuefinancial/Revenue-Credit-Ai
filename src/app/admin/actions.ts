@@ -653,6 +653,10 @@ export async function getAdminDownloadUrl(
   path: string,
 ): Promise<{ url?: string; error?: string }> {
   await requireAdmin();
+  // Identity documents are encrypted; they open only through the secure route.
+  if (bucket === "verification-documents") {
+    return { error: "Open identity documents with the View button." };
+  }
   const db = createAdminClient();
   const { data, error } = await db.storage.from(bucket).createSignedUrl(path, 60);
   if (error || !data) return { error: error?.message ?? "Could not create link." };

@@ -8,13 +8,14 @@ import { getStripe } from "@/lib/stripe";
 import type { Agreement, Order } from "@/lib/types";
 import { paymentIntentForInvoice } from "@/lib/billing";
 import { requireUser } from "@/lib/auth";
-import { notifyAdminAgreementSigned } from "@/lib/notifications";
+import { notifyAdminAgreementSigned, notifyAdminRefundNeeded } from "@/lib/notifications";
 import {
   AGREEMENT_VERSION,
   REQUIRED_KINDS,
   agreementStatus,
   cancellationDeadline,
 } from "@/lib/compliance";
+import { safeError } from "@/lib/log-safe";
 
 export interface AgreementState {
   error?: string;
@@ -69,7 +70,10 @@ export async function acceptAgreement(
   // Written with the service role: clients have no direct write access to
   // agreements, so the deadline and timestamps can only come from this code.
   const { error } = await createAdminClient().from("agreements").insert(rows);
-  if (error) return { error: `Could not record acceptance: ${error.message}` };
+  if (error) {
+    console.error("[agreement] could not record acceptance", safeError(error));
+    return { error: "We couldn't record your signature. Please try again." };
+  }
 
   await notifyAdminAgreementSigned(user.email ?? null, fullName);
 
@@ -109,9 +113,15 @@ export async function cancelAgreement(): Promise<AgreementState> {
     .eq("user_id", user.id)
     .eq("version", AGREEMENT_VERSION)
     .is("canceled_at", null);
-  if (error) return { error: `Could not cancel: ${error.message}` };
+  if (error) {
+    console.error("[cancel] could not record cancellation", safeError(error));
+    return { error: "We couldn't process your cancellation. Please try again or contact support." };
+  }
 
   const refund = await refundPaidOrders(user.id, status.acceptedAt);
+  if (refund.failed > 0) {
+    await notifyAdminRefundNeeded(user.email ?? null, refund.failed);
+  }
 
   revalidatePath("/agreement");
   revalidatePath("/dashboard");
@@ -156,6 +166,11 @@ async function refundPaidOrders(
   const subscriptions = new Set<string>();
   for (const order of paid) {
     if (order.stripe_subscription_id) subscriptions.add(order.stripe_subscription_id);
+    // Payments recorded by hand (Cash App, Zelle…) are refunded by the team.
+    if (order.payment_method && order.payment_method !== "stripe") {
+      failed += 1;
+      continue;
+    }
 
     let paymentIntentId = order.stripe_payment_intent_id;
     // A subscription's first payment can arrive without its payment intent
@@ -184,7 +199,7 @@ async function refundPaidOrders(
       refunded += 1;
     } catch (err) {
       failed += 1;
-      console.error("[cancel] refund failed", order.id, err);
+      console.error("[cancel] refund failed", order.id, safeError(err));
     }
   }
 
@@ -194,7 +209,7 @@ async function refundPaidOrders(
       await stripe.subscriptions.cancel(subId);
     } catch (err) {
       failed += 1;
-      console.error("[cancel] could not end subscription", subId, err);
+      console.error("[cancel] could not end subscription", subId, safeError(err));
     }
   }
   return { refunded, failed };
@@ -209,7 +224,7 @@ async function firstPaymentIntent(subscriptionId: string): Promise<string | null
         : (sub.latest_invoice?.id ?? null);
     return invoiceId ? await paymentIntentForInvoice(getStripe(), invoiceId) : null;
   } catch (err) {
-    console.error("[cancel] could not look up subscription", subscriptionId, err);
+    console.error("[cancel] could not look up subscription", subscriptionId, safeError(err));
     return null;
   }
 }
